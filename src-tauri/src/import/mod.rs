@@ -36,7 +36,10 @@ pub fn apply(conn: &mut Connection, data: &ExportData) -> AppResult<ImportSummar
     }
     for (film, rating) in &data.ratings {
         let id = upsert_film(&tx, film)?;
-        tx.execute("UPDATE films SET rating = ?2 WHERE id = ?1", params![id, rating])?;
+        tx.execute(
+            "UPDATE films SET rating = ?2 WHERE id = ?1",
+            params![id, rating],
+        )?;
     }
     for film in &data.likes {
         let id = upsert_film(&tx, film)?;
@@ -77,9 +80,14 @@ pub fn apply(conn: &mut Connection, data: &ExportData) -> AppResult<ImportSummar
 
     // Entries deleted on Letterboxd since the last export.
     let stale: Vec<String> = {
-        let mut stmt = tx.prepare("SELECT source_key FROM diary_entries WHERE source = 'export'")?;
-        let all = stmt.query_map([], |r| r.get::<_, String>(0))?.collect::<Result<Vec<_>, _>>()?;
-        all.into_iter().filter(|k| !keys.contains(k.as_str())).collect()
+        let mut stmt =
+            tx.prepare("SELECT source_key FROM diary_entries WHERE source = 'export'")?;
+        let all = stmt
+            .query_map([], |r| r.get::<_, String>(0))?
+            .collect::<Result<Vec<_>, _>>()?;
+        all.into_iter()
+            .filter(|k| !keys.contains(k.as_str()))
+            .collect()
     };
     for key in stale {
         tx.execute("DELETE FROM diary_entries WHERE source_key = ?1", [key])?;
@@ -94,7 +102,11 @@ pub fn apply(conn: &mut Connection, data: &ExportData) -> AppResult<ImportSummar
 fn upsert_film(tx: &Transaction, film: &FilmRef) -> AppResult<i64> {
     if let Some(uri) = &film.uri {
         let by_uri: Option<i64> = tx
-            .query_row("SELECT id FROM films WHERE letterboxd_uri = ?1", [uri], |r| r.get(0))
+            .query_row(
+                "SELECT id FROM films WHERE letterboxd_uri = ?1",
+                [uri],
+                |r| r.get(0),
+            )
             .optional()?;
         if let Some(id) = by_uri {
             // The film may have been retitled on Letterboxd since the last import.
@@ -175,7 +187,11 @@ mod tests {
             }
         );
         let uri: String = conn
-            .query_row("SELECT letterboxd_uri FROM films WHERE name = 'Heat'", [], |r| r.get(0))
+            .query_row(
+                "SELECT letterboxd_uri FROM films WHERE name = 'Heat'",
+                [],
+                |r| r.get(0),
+            )
             .unwrap();
         assert_eq!(uri, "https://boxd.it/aaa");
     }
@@ -184,12 +200,18 @@ mod tests {
     fn reimport_is_idempotent_and_keeps_tmdb_matches() {
         let mut conn = db::open_in_memory().unwrap();
         let first = apply(&mut conn, &sample()).unwrap();
-        conn.execute("UPDATE films SET tmdb_id = 949, match_status = 'matched' WHERE name = 'Heat'", [])
-            .unwrap();
+        conn.execute(
+            "UPDATE films SET tmdb_id = 949, match_status = 'matched' WHERE name = 'Heat'",
+            [],
+        )
+        .unwrap();
         let second = apply(&mut conn, &sample()).unwrap();
         assert_eq!(first, second);
-        let tmdb: i64 =
-            conn.query_row("SELECT tmdb_id FROM films WHERE name = 'Heat'", [], |r| r.get(0)).unwrap();
+        let tmdb: i64 = conn
+            .query_row("SELECT tmdb_id FROM films WHERE name = 'Heat'", [], |r| {
+                r.get(0)
+            })
+            .unwrap();
         assert_eq!(tmdb, 949);
     }
 
@@ -204,7 +226,11 @@ mod tests {
         let mut conn = db::open_in_memory().unwrap();
         let first = apply(&mut conn, &data).unwrap();
         println!("{first:#?}");
-        assert_eq!(first, apply(&mut conn, &data).unwrap(), "re-import changed counts");
+        assert_eq!(
+            first,
+            apply(&mut conn, &data).unwrap(),
+            "re-import changed counts"
+        );
     }
 
     #[test]

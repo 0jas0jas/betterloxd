@@ -3,10 +3,10 @@
 use serde::Serialize;
 use tauri::State;
 
-use crate::error::{AppError, AppResult};
-use crate::secrets::{self, Provider};
 use crate::claude::{self, Backend, ProviderChoice};
+use crate::error::{AppError, AppResult};
 use crate::import::{self, ImportSummary};
+use crate::secrets::{self, Provider};
 use crate::{AppState, db, tmdb};
 
 const USERNAME_KEY: &str = "letterboxd_username";
@@ -39,9 +39,18 @@ async fn blocking<T: Send + 'static>(
 pub async fn get_settings(state: State<'_, AppState>) -> AppResult<SettingsView> {
     let (letterboxd_username, saved_provider) = {
         let conn = state.db.lock().unwrap();
-        (db::get_setting(&conn, USERNAME_KEY)?, db::get_setting(&conn, CLAUDE_PROVIDER_KEY)?)
+        (
+            db::get_setting(&conn, USERNAME_KEY)?,
+            db::get_setting(&conn, CLAUDE_PROVIDER_KEY)?,
+        )
     };
-    let keys = blocking(|| Ok((secrets::get(Provider::Tmdb)?, secrets::get(Provider::Anthropic)?))).await;
+    let keys = blocking(|| {
+        Ok((
+            secrets::get(Provider::Tmdb)?,
+            secrets::get(Provider::Anthropic)?,
+        ))
+    })
+    .await;
     let (has_tmdb_key, has_anthropic_key, keychain_error) = match keys {
         Ok((t, a)) => (t.is_some(), a.is_some(), None),
         Err(e) => (false, false, Some(e.to_string())),
@@ -74,7 +83,11 @@ fn default_provider(has_cli: bool, has_api_key: bool) -> ProviderChoice {
 
 #[tauri::command]
 pub fn set_claude_provider(state: State<'_, AppState>, provider: ProviderChoice) -> AppResult<()> {
-    db::set_setting(&state.db.lock().unwrap(), CLAUDE_PROVIDER_KEY, Some(provider.as_str()))
+    db::set_setting(
+        &state.db.lock().unwrap(),
+        CLAUDE_PROVIDER_KEY,
+        Some(provider.as_str()),
+    )
 }
 
 /// Sends one tiny real request through the chosen option, so a pass means
@@ -94,22 +107,32 @@ pub async fn test_claude(state: State<'_, AppState>, provider: ProviderChoice) -
         ProviderChoice::Off => return Ok(()),
         ProviderChoice::Cli => {
             let exe = claude::find_cli().ok_or_else(|| {
-                AppError::Invalid("Claude Code isn't installed, or Betterloxd can't find it.".into())
+                AppError::Invalid(
+                    "Claude Code isn't installed, or Betterloxd can't find it.".into(),
+                )
             })?;
             claude::cli_status(&exe).await?;
-            let backend = Backend::Cli { exe: &exe, workdir: &state.data_dir };
+            let backend = Backend::Cli {
+                exe: &exe,
+                workdir: &state.data_dir,
+            };
             claude::complete_json(backend, system, prompt, &schema).await?
         }
         ProviderChoice::Api => {
             let key = blocking(|| secrets::require(Provider::Anthropic)).await?;
-            let backend = Backend::Api { http: &state.http, key: &key };
+            let backend = Backend::Api {
+                http: &state.http,
+                key: &key,
+            };
             claude::complete_json(backend, system, prompt, &schema).await?
         }
     };
     if answer["ok"] == true {
         Ok(())
     } else {
-        Err(AppError::Other("Claude answered, but not as expected.".into()))
+        Err(AppError::Other(
+            "Claude answered, but not as expected.".into(),
+        ))
     }
 }
 
@@ -142,7 +165,11 @@ pub fn library_summary(state: State<'_, AppState>) -> AppResult<ImportSummary> {
 fn normalize_username(raw: &str) -> AppResult<Option<String>> {
     // Accept a pasted profile URL as well as a bare username.
     let trimmed = raw.trim().trim_end_matches('/');
-    let name = trimmed.rsplit('/').next().unwrap_or("").trim_start_matches('@');
+    let name = trimmed
+        .rsplit('/')
+        .next()
+        .unwrap_or("")
+        .trim_start_matches('@');
     if name.is_empty() {
         return Ok(None);
     }
@@ -169,7 +196,11 @@ pub fn set_letterboxd_username(
 pub async fn set_api_key(provider: Provider, key: String) -> AppResult<()> {
     let key = key.trim().to_owned();
     blocking(move || {
-        if key.is_empty() { secrets::delete(provider) } else { secrets::set(provider, &key) }
+        if key.is_empty() {
+            secrets::delete(provider)
+        } else {
+            secrets::set(provider, &key)
+        }
     })
     .await
 }
@@ -199,7 +230,10 @@ mod tests {
     fn username_accepts_bare_names_and_profile_urls() {
         let n = |s| normalize_username(s).unwrap();
         assert_eq!(n("Dave_99"), Some("dave_99".into()));
-        assert_eq!(n("  https://letterboxd.com/dave_99/ "), Some("dave_99".into()));
+        assert_eq!(
+            n("  https://letterboxd.com/dave_99/ "),
+            Some("dave_99".into())
+        );
         assert_eq!(n("@dave"), Some("dave".into()));
         assert_eq!(n("   "), None);
         assert!(normalize_username("bad name!").is_err());

@@ -21,6 +21,7 @@ pub struct AppState {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             // ~/.local/share/com.betterloxd.app on Linux
@@ -30,7 +31,11 @@ pub fn run() {
             let http = reqwest::Client::builder()
                 .user_agent(concat!("Betterloxd/", env!("CARGO_PKG_VERSION")))
                 .build()?;
-            app.manage(AppState { db: Mutex::new(conn), http, data_dir });
+            app.manage(AppState {
+                db: Mutex::new(conn),
+                http,
+                data_dir,
+            });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

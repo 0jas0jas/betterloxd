@@ -13,6 +13,16 @@ export interface Settings {
   keychainError: string | null;
 }
 
+export interface LibrarySummary {
+  films: number;
+  watched: number;
+  rated: number;
+  liked: number;
+  watchlist: number;
+  diaryEntries: number;
+  reviews: number;
+}
+
 export const api = {
   getSettings: () => invoke<Settings>("get_settings"),
   setLetterboxdUsername: (username: string) =>
@@ -22,6 +32,8 @@ export const api = {
   setClaudeProvider: (provider: ClaudeProvider) =>
     invoke<void>("set_claude_provider", { provider }),
   testClaude: (provider: ClaudeProvider) => invoke<void>("test_claude", { provider }),
+  importExport: (path: string) => invoke<LibrarySummary>("import_export", { path }),
+  librarySummary: () => invoke<LibrarySummary>("library_summary"),
 };
 
 // Rust errors arrive as plain strings (see AppError's Serialize impl).

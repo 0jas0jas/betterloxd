@@ -6,10 +6,17 @@ import styles from "./Home.module.css";
 
 export default function Home() {
   const settings = useQuery({ queryKey: ["settings"], queryFn: api.getSettings });
+  const library = useQuery({ queryKey: ["library-summary"], queryFn: api.librarySummary });
   const s = settings.data;
 
   const steps = s && [
     { done: s.hasTmdbKey, label: "Add a TMDB API key", required: true },
+    {
+      done: (library.data?.films ?? 0) > 0,
+      label: "Import your Letterboxd export",
+      required: true,
+      to: "/import",
+    },
     { done: !!s.letterboxdUsername, label: "Set your Letterboxd username", required: true },
     {
       done:
@@ -45,7 +52,11 @@ export default function Home() {
               </li>
             ))}
           </ul>
-          <Link to="/settings">Open Settings</Link>
+          {steps.some((st) => st.to && !st.done) ? (
+            <Link to="/import">Import your export</Link>
+          ) : (
+            <Link to="/settings">Open Settings</Link>
+          )}
         </section>
       )}
     </div>

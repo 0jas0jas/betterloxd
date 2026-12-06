@@ -5,6 +5,7 @@ import { createHashRouter, RouterProvider } from "react-router";
 
 import Layout from "./Layout";
 import Home from "./pages/Home";
+import Import from "./pages/Import";
 import Settings from "./pages/Settings";
 import "./global.css";
 
@@ -19,6 +20,7 @@ const router = createHashRouter([
     element: <Layout />,
     children: [
       { index: true, element: <Home /> },
+      { path: "import", element: <Import /> },
       { path: "settings", element: <Settings /> },
     ],
   },

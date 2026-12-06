@@ -42,7 +42,9 @@ fn migrate(conn: &mut Connection) -> AppResult<()> {
 
 pub fn get_setting(conn: &Connection, key: &str) -> AppResult<Option<String>> {
     Ok(conn
-        .query_row("SELECT value FROM settings WHERE key = ?1", [key], |r| r.get(0))
+        .query_row("SELECT value FROM settings WHERE key = ?1", [key], |r| {
+            r.get(0)
+        })
         .optional()?)
 }
 
@@ -65,7 +67,9 @@ mod tests {
     #[test]
     fn migrations_apply_and_are_idempotent() {
         let mut conn = open_in_memory().unwrap();
-        let v: i64 = conn.pragma_query_value(None, "user_version", |r| r.get(0)).unwrap();
+        let v: i64 = conn
+            .pragma_query_value(None, "user_version", |r| r.get(0))
+            .unwrap();
         assert_eq!(v, MIGRATIONS.len() as i64);
         // Running again must be a no-op, not a "table already exists" error.
         migrate(&mut conn).unwrap();
@@ -85,10 +89,18 @@ mod tests {
     #[test]
     fn film_name_year_is_unique_and_rating_is_bounded() {
         let conn = open_in_memory().unwrap();
-        conn.execute("INSERT INTO films (name, year) VALUES ('Heat', 1995)", []).unwrap();
-        assert!(conn.execute("INSERT INTO films (name, year) VALUES ('Heat', 1995)", []).is_err());
-        assert!(conn
-            .execute("INSERT INTO films (name, year, rating) VALUES ('Ran', 1985, 6)", [])
-            .is_err());
+        conn.execute("INSERT INTO films (name, year) VALUES ('Heat', 1995)", [])
+            .unwrap();
+        assert!(
+            conn.execute("INSERT INTO films (name, year) VALUES ('Heat', 1995)", [])
+                .is_err()
+        );
+        assert!(
+            conn.execute(
+                "INSERT INTO films (name, year, rating) VALUES ('Ran', 1985, 6)",
+                []
+            )
+            .is_err()
+        );
     }
 }

@@ -74,13 +74,23 @@ pub async fn complete_json(
 /// Finds the `claude` executable. Apps launched from a desktop menu often get a shorter
 /// PATH than a terminal, so common install locations are checked too.
 pub fn find_cli() -> Option<PathBuf> {
-    let names: &[&str] =
-        if cfg!(windows) { &["claude.exe", "claude.cmd"] } else { &["claude"] };
-    let mut dirs: Vec<PathBuf> =
-        std::env::var_os("PATH").map(|p| std::env::split_paths(&p).collect()).unwrap_or_default();
+    let names: &[&str] = if cfg!(windows) {
+        &["claude.exe", "claude.cmd"]
+    } else {
+        &["claude"]
+    };
+    let mut dirs: Vec<PathBuf> = std::env::var_os("PATH")
+        .map(|p| std::env::split_paths(&p).collect())
+        .unwrap_or_default();
     if let Some(home) = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")) {
         let home = PathBuf::from(home);
-        for sub in [".local/bin", ".claude/local", ".npm-global/bin", ".bun/bin", ".volta/bin"] {
+        for sub in [
+            ".local/bin",
+            ".claude/local",
+            ".npm-global/bin",
+            ".bun/bin",
+            ".volta/bin",
+        ] {
             dirs.push(home.join(sub));
         }
     }
@@ -103,7 +113,12 @@ async fn cli_complete(
         .arg("--system-prompt")
         .arg(system)
         // A plain question-and-answer call: no tools, MCP servers, skills or saved session.
-        .args(["--tools", "", "--strict-mcp-config", "--disable-slash-commands"])
+        .args([
+            "--tools",
+            "",
+            "--strict-mcp-config",
+            "--disable-slash-commands",
+        ])
         .arg("--no-session-persistence")
         // Run from the app's own folder so no project's CLAUDE.md gets loaded.
         .current_dir(workdir)
@@ -116,7 +131,10 @@ async fn cli_complete(
 
     // The prompt goes in on stdin, so it can be long without hitting argument limits.
     let mut stdin = child.stdin.take().expect("stdin is piped");
-    stdin.write_all(prompt.as_bytes()).await.map_err(|e| AppError::Other(e.to_string()))?;
+    stdin
+        .write_all(prompt.as_bytes())
+        .await
+        .map_err(|e| AppError::Other(e.to_string()))?;
     drop(stdin);
 
     let output = tokio::time::timeout(CLI_TIMEOUT, child.wait_with_output())
@@ -131,7 +149,10 @@ async fn cli_complete(
 fn parse_cli_output(stdout: &[u8], stderr: &[u8]) -> AppResult<Value> {
     let Ok(out) = serde_json::from_slice::<Value>(stdout) else {
         let msg = String::from_utf8_lossy(if stderr.is_empty() { stdout } else { stderr });
-        return Err(AppError::Other(format!("Claude Code failed: {}", msg.trim())));
+        return Err(AppError::Other(format!(
+            "Claude Code failed: {}",
+            msg.trim()
+        )));
     };
     let ok = out["subtype"] == "success" && out["is_error"] != true;
     match out.get("structured_output") {
@@ -184,7 +205,9 @@ pub async fn verify_key(http: &Client, key: &str) -> AppResult<()> {
         StatusCode::FORBIDDEN => Err(AppError::Invalid(
             "This Anthropic key doesn't have permission to use the API.".into(),
         )),
-        s => Err(AppError::Other(format!("The Anthropic API returned HTTP {s}."))),
+        s => Err(AppError::Other(format!(
+            "The Anthropic API returned HTTP {s}."
+        ))),
     }
 }
 
@@ -215,7 +238,9 @@ async fn api_complete(
     let msg: Value = res.json().await?;
     if !status.is_success() {
         let detail = msg["error"]["message"].as_str().unwrap_or("unknown error");
-        return Err(AppError::Other(format!("Anthropic API error ({status}): {detail}")));
+        return Err(AppError::Other(format!(
+            "Anthropic API error ({status}): {detail}"
+        )));
     }
     parse_api_message(&msg)
 }
@@ -257,7 +282,9 @@ mod tests {
         let err = parse_cli_output(out, b"").unwrap_err().to_string();
         assert!(err.contains("Usage limit reached"), "{err}");
 
-        let err = parse_cli_output(b"", b"command not found").unwrap_err().to_string();
+        let err = parse_cli_output(b"", b"command not found")
+            .unwrap_err()
+            .to_string();
         assert!(err.contains("command not found"), "{err}");
     }
 
@@ -293,20 +320,35 @@ mod tests {
             "required": ["ok"],
             "additionalProperties": false,
         });
-        let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
         rt.block_on(async {
             cli_status(&exe).await.unwrap();
-            let backend = Backend::Cli { exe: &exe, workdir: &dir };
-            let v = complete_json(backend, "Answer only with JSON.", "Reply with ok=true.", &schema)
-                .await
-                .unwrap();
+            let backend = Backend::Cli {
+                exe: &exe,
+                workdir: &dir,
+            };
+            let v = complete_json(
+                backend,
+                "Answer only with JSON.",
+                "Reply with ok=true.",
+                &schema,
+            )
+            .await
+            .unwrap();
             assert_eq!(v, json!({ "ok": true }));
         });
     }
 
     #[test]
     fn provider_choice_round_trips() {
-        for p in [ProviderChoice::Cli, ProviderChoice::Api, ProviderChoice::Off] {
+        for p in [
+            ProviderChoice::Cli,
+            ProviderChoice::Api,
+            ProviderChoice::Off,
+        ] {
             assert_eq!(ProviderChoice::parse(p.as_str()), Some(p));
         }
         assert_eq!(ProviderChoice::parse("nope"), None);

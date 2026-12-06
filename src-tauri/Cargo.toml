@@ -28,6 +28,7 @@ reqwest = { version = "0.13.5", default-features = false, features = ["gzip", "h
 tokio = { version = "1.54.1", features = ["process", "time", "io-util", "rt", "macros"] }
 csv = "1.4.0"
 zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
+tauri-plugin-dialog = "2"
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
