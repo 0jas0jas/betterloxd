@@ -1,4 +1,5 @@
 import { NavLink, Outlet } from "react-router";
+import SyncStatus from "./SyncStatus";
 import styles from "./Layout.module.css";
 
 const NAV = [
@@ -25,10 +26,13 @@ export default function Layout() {
             {item.label}
           </NavLink>
         ))}
-        <p className={styles.attribution}>
-          Film data from TMDB. This product uses the TMDB API but is not endorsed or certified by
-          TMDB.
-        </p>
+        <div className={styles.footer}>
+          <SyncStatus />
+          <p className={styles.attribution}>
+            Film data from TMDB. This product uses the TMDB API but is not endorsed or certified
+            by TMDB.
+          </p>
+        </div>
       </nav>
       <main className={styles.main}>
         <Outlet />

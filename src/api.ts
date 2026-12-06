@@ -10,6 +10,8 @@ export interface Settings {
   hasAnthropicKey: boolean;
   claudeProvider: ClaudeProvider;
   claudeCliPath: string | null;
+  /** UTC, "YYYY-MM-DD HH:MM:SS" */
+  lastRssSync: string | null;
   keychainError: string | null;
 }
 
@@ -67,6 +69,12 @@ export interface SearchHit {
   posterUrl: string | null;
 }
 
+export interface SyncSummary {
+  newEntries: number;
+  updatedEntries: number;
+  newFilms: number;
+}
+
 export const api = {
   getSettings: () => invoke<Settings>("get_settings"),
   setLetterboxdUsername: (username: string) =>
@@ -86,6 +94,7 @@ export const api = {
   searchTmdb: (query: string, year: number | null) =>
     invoke<SearchHit[]>("search_tmdb", { query, year }),
   matchFilm: (filmId: number, tmdbId: number) => invoke<void>("match_film", { filmId, tmdbId }),
+  syncRss: () => invoke<SyncSummary>("sync_rss"),
 };
 
 // Rust errors arrive as plain strings (see AppError's Serialize impl).
