@@ -237,6 +237,51 @@ pub async fn movie_details(http: &Client, key: &str, id: i64) -> AppResult<Movie
     send_json(req).await
 }
 
+// ---------- Lists (recommendations, discover) ----------
+
+/// A film as it appears in TMDB's list endpoints: enough to pre-score it before
+/// fetching full details.
+#[derive(Debug, Clone, Deserialize)]
+pub struct ListMovie {
+    pub id: i64,
+    #[serde(default)]
+    pub release_date: Option<String>,
+    #[serde(default)]
+    pub genre_ids: Vec<i64>,
+    #[serde(default)]
+    pub vote_average: f64,
+    #[serde(default)]
+    pub vote_count: i64,
+    #[serde(default)]
+    pub adult: bool,
+}
+
+#[derive(Deserialize)]
+struct ListPage {
+    results: Vec<ListMovie>,
+}
+
+/// TMDB's "if you liked this, try…" list for one film (first page, about 20 films).
+pub async fn recommendations(http: &Client, key: &str, id: i64) -> AppResult<Vec<ListMovie>> {
+    let req = get(http, key, &format!("/movie/{id}/recommendations"));
+    Ok(send_json::<ListPage>(req).await?.results)
+}
+
+/// The best-known films a person worked on as crew (for directors, the films they directed
+/// plus a few they wrote or produced; details later say which).
+pub async fn discover_by_crew(
+    http: &Client,
+    key: &str,
+    person_id: i64,
+) -> AppResult<Vec<ListMovie>> {
+    let req = get(http, key, "/discover/movie").query(&[
+        ("with_crew", person_id.to_string().as_str()),
+        ("sort_by", "vote_count.desc"),
+        ("include_adult", "false"),
+    ]);
+    Ok(send_json::<ListPage>(req).await?.results)
+}
+
 /// Downloads a poster to `dest` unless it's already there.
 pub async fn download_poster(http: &Client, poster_path: &str, dest: &Path) -> AppResult<()> {
     if dest.exists() {

@@ -5,6 +5,7 @@ mod error;
 mod import;
 mod library;
 mod matcher;
+mod recommend;
 mod rss_sync;
 mod secrets;
 mod taste;
@@ -23,6 +24,8 @@ pub struct AppState {
     pub data_dir: PathBuf,
     /// True while a TMDB matching run is in progress, so two can't overlap.
     pub matching: AtomicBool,
+    /// True while the For You feed is being rebuilt.
+    pub recommending: AtomicBool,
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -43,6 +46,7 @@ pub fn run() {
                 http,
                 data_dir,
                 matching: AtomicBool::new(false),
+                recommending: AtomicBool::new(false),
             });
             Ok(())
         })
@@ -63,6 +67,9 @@ pub fn run() {
             commands::match_film,
             commands::sync_rss,
             commands::taste_profile,
+            commands::get_recommendations,
+            commands::refresh_recommendations,
+            commands::dismiss_recommendation,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

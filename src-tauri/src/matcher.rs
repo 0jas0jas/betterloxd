@@ -58,7 +58,7 @@ pub fn posters_dir(data_dir: &std::path::Path) -> PathBuf {
 }
 
 /// Resets the "running" flag even if the run fails or panics.
-struct RunningGuard<'a>(&'a std::sync::atomic::AtomicBool);
+pub(crate) struct RunningGuard<'a>(pub &'a std::sync::atomic::AtomicBool);
 impl Drop for RunningGuard<'_> {
     fn drop(&mut self) {
         self.0.store(false, Ordering::SeqCst);
@@ -156,7 +156,7 @@ async fn match_one(
 }
 
 /// Fetches a movie's details and downloads its poster.
-async fn fetch_and_cache(
+pub(crate) async fn fetch_and_cache(
     http: &Client,
     key: &str,
     tmdb_id: i64,

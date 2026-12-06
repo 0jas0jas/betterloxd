@@ -56,6 +56,54 @@ pub enum Backend<'a> {
     Api { http: &'a Client, key: &'a str },
 }
 
+/// The chosen option with everything it needs to run, checked and ready.
+pub enum Configured {
+    Cli(PathBuf),
+    Api(String),
+}
+
+impl Configured {
+    pub fn backend<'a>(&'a self, http: &'a Client, workdir: &'a Path) -> Backend<'a> {
+        match self {
+            Self::Cli(exe) => Backend::Cli { exe, workdir },
+            Self::Api(key) => Backend::Api { http, key },
+        }
+    }
+
+    /// Shown to the user next to Claude's reasons.
+    pub fn label(&self) -> &'static str {
+        match self {
+            Self::Cli(_) => "Claude Code",
+            Self::Api(_) => "the Claude API",
+        }
+    }
+}
+
+/// Gets the chosen option ready: finds and checks Claude Code, or reads the API key.
+/// Returns None when Claude is turned off.
+pub async fn configure(choice: ProviderChoice) -> AppResult<Option<Configured>> {
+    match choice {
+        ProviderChoice::Off => Ok(None),
+        ProviderChoice::Cli => {
+            let exe = find_cli().ok_or_else(|| {
+                AppError::Invalid(
+                    "Claude Code isn't installed, or Betterloxd can't find it.".into(),
+                )
+            })?;
+            cli_status(&exe).await?;
+            Ok(Some(Configured::Cli(exe)))
+        }
+        ProviderChoice::Api => {
+            let key = tokio::task::spawn_blocking(|| {
+                crate::secrets::require(crate::secrets::Provider::Anthropic)
+            })
+            .await
+            .map_err(|e| AppError::Other(e.to_string()))??;
+            Ok(Some(Configured::Api(key)))
+        }
+    }
+}
+
 /// Sends one prompt and returns JSON matching `schema`.
 pub async fn complete_json(
     backend: Backend<'_>,

@@ -1,13 +1,14 @@
 //! Functions the React UI calls with `invoke("name", { ...args })`.
 
 use serde::Serialize;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager, State};
 
-use crate::claude::{self, Backend, ProviderChoice};
+use crate::claude::{self, ProviderChoice};
 use crate::error::{AppError, AppResult};
 use crate::import::{self, ImportSummary};
 use crate::library::{self, LibraryFilm, Shelf, SortBy};
 use crate::matcher::{self, MatchCounts, MatchProgress, UnmatchedFilm};
+use crate::recommend::{self, RecsView};
 use crate::rss_sync::{self, SyncSummary};
 use crate::secrets::{self, Provider};
 use crate::taste::{self, TasteProfile};
@@ -79,6 +80,18 @@ pub async fn get_settings(state: State<'_, AppState>) -> AppResult<SettingsView>
     })
 }
 
+/// The Claude option in use: the saved choice, or the default if none was saved.
+async fn current_provider(state: &AppState) -> AppResult<ProviderChoice> {
+    let saved = db::get_setting(&state.db.lock().unwrap(), CLAUDE_PROVIDER_KEY)?;
+    if let Some(choice) = saved.as_deref().and_then(ProviderChoice::parse) {
+        return Ok(choice);
+    }
+    let has_key = blocking(|| secrets::get(Provider::Anthropic))
+        .await
+        .is_ok_and(|k| k.is_some());
+    Ok(default_provider(claude::find_cli().is_some(), has_key))
+}
+
 /// Until the user picks, prefer Claude Code (no key or billing), then a saved API key.
 fn default_provider(has_cli: bool, has_api_key: bool) -> ProviderChoice {
     if has_cli {
@@ -112,30 +125,11 @@ pub async fn test_claude(state: State<'_, AppState>, provider: ProviderChoice) -
     let system = "You are a connection check. Answer only with the requested JSON.";
     let prompt = "Reply with ok set to true.";
 
-    let answer = match provider {
-        ProviderChoice::Off => return Ok(()),
-        ProviderChoice::Cli => {
-            let exe = claude::find_cli().ok_or_else(|| {
-                AppError::Invalid(
-                    "Claude Code isn't installed, or Betterloxd can't find it.".into(),
-                )
-            })?;
-            claude::cli_status(&exe).await?;
-            let backend = Backend::Cli {
-                exe: &exe,
-                workdir: &state.data_dir,
-            };
-            claude::complete_json(backend, system, prompt, &schema).await?
-        }
-        ProviderChoice::Api => {
-            let key = blocking(|| secrets::require(Provider::Anthropic)).await?;
-            let backend = Backend::Api {
-                http: &state.http,
-                key: &key,
-            };
-            claude::complete_json(backend, system, prompt, &schema).await?
-        }
+    let Some(configured) = claude::configure(provider).await? else {
+        return Ok(());
     };
+    let backend = configured.backend(&state.http, &state.data_dir);
+    let answer = claude::complete_json(backend, system, prompt, &schema).await?;
     if answer["ok"] == true {
         Ok(())
     } else {
@@ -258,6 +252,24 @@ pub async fn sync_rss(state: State<'_, AppState>) -> AppResult<SyncSummary> {
 #[tauri::command]
 pub fn taste_profile(state: State<'_, AppState>) -> AppResult<TasteProfile> {
     taste::profile(&state.db.lock().unwrap())
+}
+
+#[tauri::command]
+pub fn get_recommendations(state: State<'_, AppState>) -> AppResult<RecsView> {
+    recommend::load(&state.db.lock().unwrap(), &state.data_dir)
+}
+
+/// Rebuilds the For You feed. Progress arrives as `recs-progress` events.
+#[tauri::command]
+pub async fn refresh_recommendations(app: AppHandle) -> AppResult<RecsView> {
+    let state = app.state::<AppState>();
+    let provider = current_provider(&state).await?;
+    recommend::refresh(&app, provider).await
+}
+
+#[tauri::command]
+pub fn dismiss_recommendation(state: State<'_, AppState>, tmdb_id: i64) -> AppResult<()> {
+    recommend::dismiss(&state.db.lock().unwrap(), tmdb_id)
 }
 
 fn normalize_username(raw: &str) -> AppResult<Option<String>> {

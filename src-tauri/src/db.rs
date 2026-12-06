@@ -6,7 +6,10 @@ use crate::error::AppResult;
 
 /// Ordered schema migrations. `PRAGMA user_version` records how many have run.
 /// Never edit a shipped migration; append a new one instead.
-const MIGRATIONS: &[&str] = &[include_str!("../migrations/001_init.sql")];
+const MIGRATIONS: &[&str] = &[
+    include_str!("../migrations/001_init.sql"),
+    include_str!("../migrations/002_recommendations.sql"),
+];
 
 pub fn open(path: &Path) -> AppResult<Connection> {
     let mut conn = Connection::open(path)?;
