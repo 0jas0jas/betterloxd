@@ -10,6 +10,7 @@ use crate::library::{self, LibraryFilm, Shelf, SortBy};
 use crate::matcher::{self, MatchCounts, MatchProgress, UnmatchedFilm};
 use crate::rss_sync::{self, SyncSummary};
 use crate::secrets::{self, Provider};
+use crate::taste::{self, TasteProfile};
 use crate::{AppState, db, tmdb};
 
 const USERNAME_KEY: &str = "letterboxd_username";
@@ -252,6 +253,11 @@ pub async fn sync_rss(state: State<'_, AppState>) -> AppResult<SyncSummary> {
     let now: String = conn.query_row("SELECT datetime('now')", [], |r| r.get(0))?;
     db::set_setting(&conn, RSS_LAST_SYNC_KEY, Some(&now))?;
     Ok(summary)
+}
+
+#[tauri::command]
+pub fn taste_profile(state: State<'_, AppState>) -> AppResult<TasteProfile> {
+    taste::profile(&state.db.lock().unwrap())
 }
 
 fn normalize_username(raw: &str) -> AppResult<Option<String>> {

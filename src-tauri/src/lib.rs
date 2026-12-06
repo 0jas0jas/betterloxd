@@ -7,6 +7,7 @@ mod library;
 mod matcher;
 mod rss_sync;
 mod secrets;
+mod taste;
 mod tmdb;
 
 use std::path::PathBuf;
@@ -61,6 +62,7 @@ pub fn run() {
             commands::search_tmdb,
             commands::match_film,
             commands::sync_rss,
+            commands::taste_profile,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
