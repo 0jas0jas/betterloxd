@@ -1,0 +1,272 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.lede {
+  color: var(--text-muted);
+  max-width: 64ch;
+  margin: 10px 0 0;
+}
+
+.muted {
+  color: var(--text-muted);
+  font-size: 13px;
+  margin: 0;
+}
+
+.error {
+  color: var(--danger);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  min-width: 0;
+}
+
+.card h2 {
+  font-size: 16px;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 20px;
+}
+
+/* ---------- Stat tiles ---------- */
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.tiles > div {
+  display: flex;
+  flex-direction: column;
+  padding: 14px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.tiles dd {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.tiles dt {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+/* ---------- Column chart ---------- */
+
+.columnChart {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  align-items: stretch;
+  gap: 2px; /* surface gap between adjacent bars */
+  height: 160px;
+}
+
+.column {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  outline: none;
+}
+
+.track {
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  border-bottom: 1px solid var(--border);
+}
+
+.columnBar {
+  width: 100%;
+  min-height: 2px;
+  background: var(--chart-pos);
+  border-radius: 4px 4px 0 0;
+}
+
+.column:hover .columnBar,
+.column:focus-visible .columnBar {
+  filter: brightness(1.2);
+}
+
+.columnLabel {
+  height: 16px;
+  font-size: 11px;
+  color: var(--text-muted);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.tip {
+  display: none;
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.column:hover .tip,
+.column:focus-visible .tip {
+  display: block;
+}
+
+/* ---------- Ranked feature lists ---------- */
+
+.features {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.features li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 70px 44px;
+  align-items: center;
+  gap: 10px;
+}
+
+.featureText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.featureName {
+  font-weight: 600;
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scoreTrack {
+  height: 6px;
+  background: var(--surface-2);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.scoreTrack > span {
+  display: block;
+  height: 100%;
+  background: var(--chart-pos);
+  border-radius: 999px;
+}
+
+.score {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--text-muted);
+}
+
+/* ---------- Diverging genre bars ---------- */
+
+.diverging {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.diverging li {
+  display: grid;
+  grid-template-columns: 110px 1fr 1fr 48px;
+  align-items: center;
+  outline: none;
+}
+
+.diverging li:focus-visible {
+  background: var(--surface-2);
+  border-radius: 4px;
+}
+
+.genreName {
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.half {
+  display: flex;
+  height: 14px;
+}
+
+/* The zero line sits between the two halves. */
+.half:first-of-type {
+  justify-content: flex-end;
+  border-right: 1px solid var(--text-muted);
+}
+
+.pos,
+.neg {
+  display: block;
+  height: 100%;
+}
+
+.pos {
+  background: var(--chart-pos);
+  border-radius: 0 4px 4px 0;
+}
+
+.neg {
+  background: var(--chart-neg);
+  border-radius: 4px 0 0 4px;
+}
+
+/* ---------- Keyword chips ---------- */
+
+.chips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chips li {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: 13px;
+}

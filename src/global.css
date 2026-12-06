@@ -9,6 +9,9 @@
   --accent-ink: #07172b;
   --ok: #6fcf8f;
   --danger: #ef7b6c;
+  /* Chart pair, validated for colour-blind separation and contrast on --surface. */
+  --chart-pos: #4f9be8;
+  --chart-neg: #d4844a;
   --radius: 8px;
 
   color-scheme: dark;

@@ -75,6 +75,35 @@ export interface SyncSummary {
   newFilms: number;
 }
 
+export interface FeatureStat {
+  id: number;
+  name: string;
+  films: number;
+  avgRating: number | null;
+  score: number;
+}
+
+export interface Bucket {
+  label: string;
+  count: number;
+  avgRating: number | null;
+}
+
+export interface TasteProfile {
+  watched: number;
+  rated: number;
+  meanRating: number | null;
+  hours: number;
+  histogram: Bucket[];
+  directors: FeatureStat[];
+  cast: FeatureStat[];
+  genresLoved: FeatureStat[];
+  genresCooler: FeatureStat[];
+  keywords: FeatureStat[];
+  decades: Bucket[];
+  loggedByYear: Bucket[];
+}
+
 export const api = {
   getSettings: () => invoke<Settings>("get_settings"),
   setLetterboxdUsername: (username: string) =>
@@ -95,6 +124,7 @@ export const api = {
     invoke<SearchHit[]>("search_tmdb", { query, year }),
   matchFilm: (filmId: number, tmdbId: number) => invoke<void>("match_film", { filmId, tmdbId }),
   syncRss: () => invoke<SyncSummary>("sync_rss"),
+  tasteProfile: () => invoke<TasteProfile>("taste_profile"),
 };
 
 // Rust errors arrive as plain strings (see AppError's Serialize impl).
