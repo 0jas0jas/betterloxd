@@ -5,6 +5,7 @@ import styles from "./Layout.module.css";
 const NAV = [
   { to: "/", label: "Home", end: true },
   { to: "/for-you", label: "For you" },
+  { to: "/tonight", label: "Pick for tonight" },
   { to: "/taste", label: "Your taste" },
   { to: "/library", label: "Library" },
   { to: "/import", label: "Import" },

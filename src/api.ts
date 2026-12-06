@@ -133,16 +133,34 @@ export interface RecsProgress {
   total: number;
 }
 
+export interface PickRequest {
+  maxRuntime: number | null;
+  mood: string | null;
+  exclude: number[];
+}
+
+export interface PickView {
+  items: Recommendation[];
+  considered: number;
+  watchlist: number;
+  reasonsBy: string | null;
+  claudeError: string | null;
+}
+
 export const api = {
   getSettings: () => invoke<Settings>("get_settings"),
   setLetterboxdUsername: (username: string) =>
     invoke<string | null>("set_letterboxd_username", { username }),
-  setApiKey: (provider: Provider, key: string) => invoke<void>("set_api_key", { provider, key }),
-  testApiKey: (provider: Provider) => invoke<void>("test_api_key", { provider }),
+  setApiKey: (provider: Provider, key: string) =>
+    invoke<void>("set_api_key", { provider, key }),
+  testApiKey: (provider: Provider) =>
+    invoke<void>("test_api_key", { provider }),
   setClaudeProvider: (provider: ClaudeProvider) =>
     invoke<void>("set_claude_provider", { provider }),
-  testClaude: (provider: ClaudeProvider) => invoke<void>("test_claude", { provider }),
-  importExport: (path: string) => invoke<LibrarySummary>("import_export", { path }),
+  testClaude: (provider: ClaudeProvider) =>
+    invoke<void>("test_claude", { provider }),
+  importExport: (path: string) =>
+    invoke<LibrarySummary>("import_export", { path }),
   librarySummary: () => invoke<LibrarySummary>("library_summary"),
   matchFilms: () => invoke<MatchProgress>("match_films"),
   matchCounts: () => invoke<MatchCounts>("match_counts"),
@@ -151,12 +169,16 @@ export const api = {
   listUnmatched: () => invoke<UnmatchedFilm[]>("list_unmatched"),
   searchTmdb: (query: string, year: number | null) =>
     invoke<SearchHit[]>("search_tmdb", { query, year }),
-  matchFilm: (filmId: number, tmdbId: number) => invoke<void>("match_film", { filmId, tmdbId }),
+  matchFilm: (filmId: number, tmdbId: number) =>
+    invoke<void>("match_film", { filmId, tmdbId }),
   syncRss: () => invoke<SyncSummary>("sync_rss"),
   tasteProfile: () => invoke<TasteProfile>("taste_profile"),
   recommendations: () => invoke<RecsView>("get_recommendations"),
   refreshRecommendations: () => invoke<RecsView>("refresh_recommendations"),
-  dismissRecommendation: (tmdbId: number) => invoke<void>("dismiss_recommendation", { tmdbId }),
+  pickFromWatchlist: (request: PickRequest) =>
+    invoke<PickView>("pick_from_watchlist", { request }),
+  dismissRecommendation: (tmdbId: number) =>
+    invoke<void>("dismiss_recommendation", { tmdbId }),
 };
 
 // Rust errors arrive as plain strings (see AppError's Serialize impl).

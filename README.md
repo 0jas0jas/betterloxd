@@ -50,7 +50,7 @@ e.g. `~/.local/share/com.betterloxd.app` on Linux.
 3. ~~Sync new diary entries from the Letterboxd RSS feed~~
 4. ~~Taste profile page~~
 5. ~~"For You" feed: local scoring, then Claude picks and explains~~
-6. Watchlist picker
+6. ~~Watchlist picker~~
 
 ---
 

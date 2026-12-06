@@ -1,5 +1,10 @@
 import { useEffect, useState } from "react";
-import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useIsMutating,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { openUrl } from "@tauri-apps/plugin-opener";
@@ -33,13 +38,15 @@ export default function ForYou() {
   const dismiss = useMutation({
     mutationFn: api.dismissRecommendation,
     onMutate: (tmdbId) =>
-      qc.setQueryData<RecsView>(["recs"], (v) =>
-        v && { ...v, items: v.items.filter((r) => r.tmdbId !== tmdbId) },
+      qc.setQueryData<RecsView>(
+        ["recs"],
+        (v) => v && { ...v, items: v.items.filter((r) => r.tmdbId !== tmdbId) },
       ),
     onError: () => qc.invalidateQueries({ queryKey: ["recs"] }),
   });
 
-  if (recs.isError) return <p className={styles.error}>{errorMessage(recs.error)}</p>;
+  if (recs.isError)
+    return <p className={styles.error}>{errorMessage(recs.error)}</p>;
   if (!recs.data) return null;
   const view = recs.data;
   const never = view.generatedAt == null;
@@ -52,8 +59,8 @@ export default function ForYou() {
           {!never && (
             <p className={styles.muted}>
               Films you haven't seen, picked for your taste
-              {view.reasonsBy ? ` and explained by ${view.reasonsBy}` : ""} · updated{" "}
-              {timeAgo(view.generatedAt!)}
+              {view.reasonsBy ? ` and explained by ${view.reasonsBy}` : ""} ·
+              updated {timeAgo(view.generatedAt!)}
             </p>
           )}
         </div>
@@ -70,36 +77,51 @@ export default function ForYou() {
       </header>
 
       {refreshing && <Progress progress={progress} />}
-      {refresh.isError && <p className={styles.error}>{errorMessage(refresh.error)}</p>}
+      {refresh.isError && (
+        <p className={styles.error}>{errorMessage(refresh.error)}</p>
+      )}
 
       {view.claudeError && !refreshing && (
         <p className={styles.notice}>
-          Claude couldn't pick and explain this time, so these are your best matches by taste
-          score alone. {view.claudeError} <Link to="/settings">Check Claude in Settings</Link>.
+          Claude couldn't pick and explain this time, so these are your best
+          matches by taste score alone. {view.claudeError}{" "}
+          <Link to="/settings">Check Claude in Settings</Link>.
         </p>
       )}
 
       {never && !refreshing && (
         <section className={styles.empty}>
           <p>
-            Betterloxd looks at what TMDB suggests for the films you rated highest and the work of
-            your favourite directors, scores each one against <Link to="/taste">your taste</Link>,
-            then asks Claude to pick the best 20 and say why. Your recent reviews are sent to
-            Claude to help it understand you.
+            Betterloxd looks at what TMDB suggests for the films you rated
+            highest and the work of your favourite directors, scores each one
+            against <Link to="/taste">your taste</Link>, then asks Claude to
+            pick the best 20 and say why. Your recent reviews are sent to Claude
+            to help it understand you.
           </p>
-          <button type="button" className="primary" onClick={() => refresh.mutate()}>
+          <button
+            type="button"
+            className="primary"
+            onClick={() => refresh.mutate()}
+          >
             Build my feed
           </button>
         </section>
       )}
 
       {!never && view.items.length === 0 && !refreshing && (
-        <p className={styles.muted}>You've watched or dismissed everything here. Refresh for more.</p>
+        <p className={styles.muted}>
+          You've watched or dismissed everything here. Refresh for more.
+        </p>
       )}
 
       <ol className={styles.list}>
         {view.items.map((r, i) => (
-          <Card key={r.tmdbId} rank={i + 1} rec={r} onDismiss={() => dismiss.mutate(r.tmdbId)} />
+          <Card
+            key={r.tmdbId}
+            rank={i + 1}
+            rec={r}
+            onDismiss={() => dismiss.mutate(r.tmdbId)}
+          />
         ))}
       </ol>
     </div>
@@ -131,26 +153,32 @@ function Progress({ progress }: { progress: RecsProgress | null }) {
       <span>
         {stage}
         {counted ? ` (${progress.done} of ${progress.total})` : "…"}
-        {stage.startsWith("Asking Claude") && " This usually takes under a minute."}
+        {stage.startsWith("Asking Claude") &&
+          " This usually takes under a minute."}
       </span>
       <div className={styles.bar}>
         <div
           className={counted ? styles.fill : styles.indeterminate}
-          style={counted ? { width: `${(progress.done / progress.total) * 100}%` } : undefined}
+          style={
+            counted
+              ? { width: `${(progress.done / progress.total) * 100}%` }
+              : undefined
+          }
         />
       </div>
     </div>
   );
 }
 
-function Card({
+/** One recommended film. Also used by the watchlist picker, which has no "Not interested". */
+export function Card({
   rank,
   rec,
   onDismiss,
 }: {
   rank: number;
   rec: Recommendation;
-  onDismiss: () => void;
+  onDismiss?: () => void;
 }) {
   const meta = [
     rec.directors.length ? `Directed by ${rec.directors.join(", ")}` : null,
@@ -174,7 +202,9 @@ function Card({
         <h2>
           {rec.title}
           {rec.year && <span className={styles.year}> {rec.year}</span>}
-          {rec.inWatchlist && <span className={styles.badge}>On your watchlist</span>}
+          {rec.inWatchlist && onDismiss && (
+            <span className={styles.badge}>On your watchlist</span>
+          )}
         </h2>
         <p className={styles.meta}>{meta.join(" · ")}</p>
         {rec.reason ? (
@@ -183,18 +213,24 @@ function Card({
           rec.overview && <p className={styles.overview}>{rec.overview}</p>
         )}
         {rec.because.length > 0 && (
-          <p className={styles.because}>Because you loved {listOf(rec.because)}</p>
+          <p className={styles.because}>
+            Because you loved {listOf(rec.because)}
+          </p>
         )}
         <div className={styles.actions}>
           <button
             type="button"
-            onClick={() => openUrl(`https://letterboxd.com/tmdb/${rec.tmdbId}/`)}
+            onClick={() =>
+              openUrl(`https://letterboxd.com/tmdb/${rec.tmdbId}/`)
+            }
           >
             View on Letterboxd
           </button>
-          <button type="button" className={styles.quiet} onClick={onDismiss}>
-            Not interested
-          </button>
+          {onDismiss && (
+            <button type="button" className={styles.quiet} onClick={onDismiss}>
+              Not interested
+            </button>
+          )}
         </div>
       </div>
     </li>
