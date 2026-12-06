@@ -14,9 +14,10 @@ export default function SyncStatus() {
   const sync = useMutation({
     mutationFn: async (): Promise<SyncSummary> => {
       const summary = await api.syncRss();
-      // New films need TMDB details and posters. If matching is already running
-      // (e.g. started from the Import page), it will pick these up anyway.
-      if (summary.newFilms > 0) await api.matchFilms().catch(() => undefined);
+      // New films, and films whose TMDB id the feed corrected, need details and posters.
+      // If matching is already running (e.g. from the Import page), it picks them up anyway.
+      const { pending } = await api.matchCounts();
+      if (pending > 0) await api.matchFilms().catch(() => undefined);
       return summary;
     },
     onSettled: () => {
