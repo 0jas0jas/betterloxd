@@ -73,10 +73,14 @@ pub struct SearchResult {
     pub original_title: Option<String>,
     #[serde(default)]
     pub release_date: Option<String>,
+    #[serde(default)]
+    pub poster_path: Option<String>,
+    #[serde(default)]
+    pub overview: Option<String>,
 }
 
 impl SearchResult {
-    fn year(&self) -> Option<i64> {
+    pub fn year(&self) -> Option<i64> {
         self.release_date.as_deref()?.get(..4)?.parse().ok()
     }
 }
@@ -100,6 +104,20 @@ async fn search(
     Ok(send_json::<SearchPage>(req).await?.results)
 }
 
+/// A search typed by the user. The year (if given) matches any release year, not just the first.
+pub async fn search_movies(
+    http: &Client,
+    key: &str,
+    query: &str,
+    year: Option<i64>,
+) -> AppResult<Vec<SearchResult>> {
+    search(http, key, query, year.map(|y| ("year", y))).await
+}
+
+pub fn image_url(size: &str, path: &str) -> String {
+    format!("{IMAGE_BASE}/{size}{path}")
+}
+
 /// Finds the TMDB movie for a Letterboxd film name + year, or None if nothing fits.
 /// Letterboxd's year is the film's first release year, which is TMDB's primary release year.
 pub async fn find_movie(
@@ -115,13 +133,13 @@ pub async fn find_movie(
     if let Some(hit) = pick(name, Some(year), exact) {
         return Ok(Some(hit));
     }
-    // Release years sometimes differ by one between sites (festival vs. theatrical).
+    // Release years can differ between sites (festival premiere vs. theatrical release).
     let loose = search(http, key, name, None).await?;
     Ok(pick(name, Some(year), loose))
 }
 
 /// Chooses the best search result: same title and year first, then same year, then
-/// (when the year is off by one) a same-title result.
+/// (when the year is up to two off) a same-title result.
 fn pick(name: &str, year: Option<i64>, results: Vec<SearchResult>) -> Option<SearchResult> {
     let want = normalize(name);
     let title_matches = |r: &SearchResult| {
@@ -138,7 +156,7 @@ fn pick(name: &str, year: Option<i64>, results: Vec<SearchResult>) -> Option<Sea
             .cloned();
     };
     let same_year = |r: &SearchResult| r.year() == Some(year);
-    let near_year = |r: &SearchResult| r.year().is_some_and(|y| (y - year).abs() <= 1);
+    let near_year = |r: &SearchResult| r.year().is_some_and(|y| (y - year).abs() <= 2);
     results
         .iter()
         .find(|r| same_year(r) && title_matches(r))
@@ -252,6 +270,8 @@ mod tests {
             title: title.into(),
             original_title: None,
             release_date: Some(date.into()),
+            poster_path: None,
+            overview: None,
         }
     }
 
@@ -286,13 +306,16 @@ mod tests {
     }
 
     #[test]
-    fn accepts_off_by_one_year_only_with_same_title() {
+    fn accepts_nearby_year_only_with_same_title() {
         let results = vec![
             r(1, "Other Film", "2019-01-01"),
             r(2, "Parasite", "2019-05-30"),
         ];
         assert_eq!(pick("Parasite", Some(2020), results.clone()).unwrap().id, 2);
-        assert!(pick("Something Else", Some(2020), results).is_none());
+        assert!(pick("Something Else", Some(2020), results.clone()).is_none());
+        // Festival premiere two years before release.
+        assert_eq!(pick("Parasite", Some(2017), results.clone()).unwrap().id, 2);
+        assert!(pick("Parasite", Some(2016), results).is_none());
     }
 
     #[test]

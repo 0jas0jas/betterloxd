@@ -7,7 +7,7 @@ use crate::claude::{self, Backend, ProviderChoice};
 use crate::error::{AppError, AppResult};
 use crate::import::{self, ImportSummary};
 use crate::library::{self, LibraryFilm, Shelf, SortBy};
-use crate::matcher::{self, MatchCounts, MatchProgress};
+use crate::matcher::{self, MatchCounts, MatchProgress, UnmatchedFilm};
 use crate::secrets::{self, Provider};
 use crate::{AppState, db, tmdb};
 
@@ -182,6 +182,54 @@ pub fn list_library(
     sort: SortBy,
 ) -> AppResult<Vec<LibraryFilm>> {
     library::list(&state.db.lock().unwrap(), &state.data_dir, shelf, sort)
+}
+
+#[tauri::command]
+pub fn list_unmatched(state: State<'_, AppState>) -> AppResult<Vec<UnmatchedFilm>> {
+    matcher::list_unmatched(&state.db.lock().unwrap())
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SearchHit {
+    tmdb_id: i64,
+    title: String,
+    original_title: Option<String>,
+    year: Option<i64>,
+    overview: Option<String>,
+    /// Small remote thumbnail; only search results load images from the network.
+    poster_url: Option<String>,
+}
+
+#[tauri::command]
+pub async fn search_tmdb(
+    state: State<'_, AppState>,
+    query: String,
+    year: Option<i64>,
+) -> AppResult<Vec<SearchHit>> {
+    let query = query.trim().to_owned();
+    if query.is_empty() {
+        return Ok(Vec::new());
+    }
+    let key = blocking(|| secrets::require(Provider::Tmdb)).await?;
+    let results = tmdb::search_movies(&state.http, &key, &query, year).await?;
+    Ok(results
+        .into_iter()
+        .take(12)
+        .map(|r| SearchHit {
+            tmdb_id: r.id,
+            year: r.year(),
+            original_title: r.original_title.filter(|t| *t != r.title),
+            poster_url: r.poster_path.as_deref().map(|p| tmdb::image_url("w154", p)),
+            title: r.title,
+            overview: r.overview.filter(|o| !o.is_empty()),
+        })
+        .collect())
+}
+
+#[tauri::command]
+pub async fn match_film(state: State<'_, AppState>, film_id: i64, tmdb_id: i64) -> AppResult<()> {
+    matcher::match_manually(&state, film_id, tmdb_id).await
 }
 
 fn normalize_username(raw: &str) -> AppResult<Option<String>> {

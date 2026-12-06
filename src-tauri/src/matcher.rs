@@ -114,10 +114,7 @@ pub async fn run(app: AppHandle) -> AppResult<MatchProgress> {
             Ok(Some(details)) => {
                 let conn = state.db.lock().unwrap();
                 store_details(&conn, &details)?;
-                conn.execute(
-                    "UPDATE films SET tmdb_id = ?2, match_status = 'matched' WHERE id = ?1",
-                    params![film_id, details.id],
-                )?;
+                set_match(&conn, film_id, details.id, "matched")?;
                 progress.matched += 1;
             }
             Ok(None) => {
@@ -150,13 +147,77 @@ async fn match_one(
     let Some(hit) = tmdb::find_movie(http, key, name, year).await? else {
         return Ok(None);
     };
-    let details = tmdb::movie_details(http, key, hit.id).await?;
+    Ok(Some(fetch_and_cache(http, key, hit.id, posters).await?))
+}
+
+/// Fetches a movie's details and downloads its poster.
+async fn fetch_and_cache(
+    http: &Client,
+    key: &str,
+    tmdb_id: i64,
+    posters: &std::path::Path,
+) -> AppResult<MovieDetails> {
+    let details = tmdb::movie_details(http, key, tmdb_id).await?;
     if let Some(path) = &details.poster_path {
         // A missing poster isn't worth failing the match over.
         let _ =
             tmdb::download_poster(http, path, &posters.join(format!("{}.jpg", details.id))).await;
     }
-    Ok(Some(details))
+    Ok(details)
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UnmatchedFilm {
+    pub id: i64,
+    pub name: String,
+    pub year: Option<i64>,
+    pub letterboxd_uri: Option<String>,
+}
+
+pub fn list_unmatched(conn: &Connection) -> AppResult<Vec<UnmatchedFilm>> {
+    let mut stmt = conn.prepare(
+        "SELECT id, name, year, letterboxd_uri FROM films
+         WHERE match_status = 'unmatched' ORDER BY name COLLATE NOCASE",
+    )?;
+    let films = stmt
+        .query_map([], |r| {
+            Ok(UnmatchedFilm {
+                id: r.get(0)?,
+                name: r.get(1)?,
+                year: r.get(2)?,
+                letterboxd_uri: r.get(3)?,
+            })
+        })?
+        .collect::<Result<_, _>>()?;
+    Ok(films)
+}
+
+/// Links a film to the TMDB movie the user picked. Manual matches are never overwritten
+/// by automatic matching.
+pub async fn match_manually(state: &AppState, film_id: i64, tmdb_id: i64) -> AppResult<()> {
+    let key = tauri::async_runtime::spawn_blocking(|| secrets::require(Provider::Tmdb))
+        .await
+        .map_err(|e| AppError::Other(e.to_string()))??;
+    let posters = posters_dir(&state.data_dir);
+    std::fs::create_dir_all(&posters).map_err(|e| AppError::Other(e.to_string()))?;
+    let details = fetch_and_cache(&state.http, &key, tmdb_id, &posters).await?;
+    let conn = state.db.lock().unwrap();
+    store_details(&conn, &details)?;
+    set_match(&conn, film_id, tmdb_id, "manual")
+}
+
+fn set_match(conn: &Connection, film_id: i64, tmdb_id: i64, status: &str) -> AppResult<()> {
+    let changed = conn.execute(
+        "UPDATE films SET tmdb_id = ?2, match_status = ?3 WHERE id = ?1",
+        params![film_id, tmdb_id, status],
+    )?;
+    if changed == 0 {
+        return Err(AppError::Invalid(
+            "That film is no longer in your library.".into(),
+        ));
+    }
+    Ok(())
 }
 
 /// Saves a movie's details and its features (genres, director, cast, keywords).
@@ -258,6 +319,29 @@ mod tests {
             .unwrap();
         assert_eq!(runtime, 170);
     }
+
+    #[test]
+    fn unmatched_films_are_listed_and_manual_match_clears_them() {
+        let conn = db::open_in_memory().unwrap();
+        conn.execute_batch(
+            "INSERT INTO films (id, name, year, match_status) VALUES
+                 (1, 'Squid Game', 2021, 'unmatched'),
+                 (2, 'Heat', 1995, 'matched'),
+                 (3, 'Messe Noire', 1928, 'unmatched');",
+        )
+        .unwrap();
+        let names: Vec<_> = list_unmatched(&conn)
+            .unwrap()
+            .into_iter()
+            .map(|f| f.name)
+            .collect();
+        assert_eq!(names, ["Messe Noire", "Squid Game"]);
+
+        set_match(&conn, 3, 12345, "manual").unwrap();
+        assert_eq!(list_unmatched(&conn).unwrap().len(), 1);
+        assert_eq!(counts(&conn).unwrap().matched, 2);
+        assert!(set_match(&conn, 99, 1, "manual").is_err());
+    }
 }
 
 /// Searches TMDB for the first films of a real export and reports the match rate.
@@ -280,7 +364,12 @@ mod live {
             .watched
             .iter()
             .chain(data.watchlist.iter().map(|(f, _)| f))
-            .take(60)
+            .take(
+                std::env::var("LIMIT")
+                    .ok()
+                    .and_then(|v| v.parse().ok())
+                    .unwrap_or(60),
+            )
             .collect();
         let mut misses = Vec::new();
         rt.block_on(async {

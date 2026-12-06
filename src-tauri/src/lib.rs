@@ -56,6 +56,9 @@ pub fn run() {
             commands::match_films,
             commands::match_counts,
             commands::list_library,
+            commands::list_unmatched,
+            commands::search_tmdb,
+            commands::match_film,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
