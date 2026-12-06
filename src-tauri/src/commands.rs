@@ -6,6 +6,7 @@ use tauri::{AppHandle, State};
 use crate::claude::{self, Backend, ProviderChoice};
 use crate::error::{AppError, AppResult};
 use crate::import::{self, ImportSummary};
+use crate::library::{self, LibraryFilm, Shelf, SortBy};
 use crate::matcher::{self, MatchCounts, MatchProgress};
 use crate::secrets::{self, Provider};
 use crate::{AppState, db, tmdb};
@@ -172,6 +173,15 @@ pub async fn match_films(app: AppHandle) -> AppResult<MatchProgress> {
 #[tauri::command]
 pub fn match_counts(state: State<'_, AppState>) -> AppResult<MatchCounts> {
     matcher::counts(&state.db.lock().unwrap())
+}
+
+#[tauri::command]
+pub fn list_library(
+    state: State<'_, AppState>,
+    shelf: Shelf,
+    sort: SortBy,
+) -> AppResult<Vec<LibraryFilm>> {
+    library::list(&state.db.lock().unwrap(), &state.data_dir, shelf, sort)
 }
 
 fn normalize_username(raw: &str) -> AppResult<Option<String>> {

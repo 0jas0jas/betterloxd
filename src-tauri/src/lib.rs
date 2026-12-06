@@ -3,6 +3,7 @@ mod commands;
 mod db;
 mod error;
 mod import;
+mod library;
 mod matcher;
 mod secrets;
 mod tmdb;
@@ -54,6 +55,7 @@ pub fn run() {
             commands::library_summary,
             commands::match_films,
             commands::match_counts,
+            commands::list_library,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

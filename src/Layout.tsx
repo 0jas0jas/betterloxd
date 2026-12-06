@@ -3,6 +3,7 @@ import styles from "./Layout.module.css";
 
 const NAV = [
   { to: "/", label: "Home", end: true },
+  { to: "/library", label: "Library" },
   { to: "/import", label: "Import" },
   { to: "/settings", label: "Settings" },
 ];
