@@ -46,10 +46,10 @@ e.g. `~/.local/share/com.betterloxd.app` on Linux.
 ## Roadmap
 
 1. ~~Scaffold, database, Settings~~
-2. Import the Letterboxd export ZIP and match films to TMDB
-3. Sync new diary entries from the Letterboxd RSS feed
-4. Taste profile page
-5. "For You" feed: local scoring, then Claude rerank with reasons
+2. ~~Import the Letterboxd export ZIP and match films to TMDB~~
+3. ~~Sync new diary entries from the Letterboxd RSS feed~~
+4. ~~Taste profile page~~
+5. ~~"For You" feed: local scoring, then Claude picks and explains~~
 6. Watchlist picker
 
 ---
