@@ -3,11 +3,13 @@ mod commands;
 mod db;
 mod error;
 mod import;
+mod matcher;
 mod secrets;
 mod tmdb;
 
 use std::path::PathBuf;
 use std::sync::Mutex;
+use std::sync::atomic::AtomicBool;
 
 use tauri::Manager;
 
@@ -16,6 +18,8 @@ pub struct AppState {
     pub http: reqwest::Client,
     /// The app's data folder; also the working directory for Claude Code calls.
     pub data_dir: PathBuf,
+    /// True while a TMDB matching run is in progress, so two can't overlap.
+    pub matching: AtomicBool,
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -35,6 +39,7 @@ pub fn run() {
                 db: Mutex::new(conn),
                 http,
                 data_dir,
+                matching: AtomicBool::new(false),
             });
             Ok(())
         })
@@ -47,6 +52,8 @@ pub fn run() {
             commands::test_claude,
             commands::import_export,
             commands::library_summary,
+            commands::match_films,
+            commands::match_counts,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

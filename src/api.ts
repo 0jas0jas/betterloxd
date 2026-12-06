@@ -23,6 +23,20 @@ export interface LibrarySummary {
   reviews: number;
 }
 
+export interface MatchProgress {
+  done: number;
+  total: number;
+  matched: number;
+  unmatched: number;
+  failed: number;
+}
+
+export interface MatchCounts {
+  pending: number;
+  matched: number;
+  unmatched: number;
+}
+
 export const api = {
   getSettings: () => invoke<Settings>("get_settings"),
   setLetterboxdUsername: (username: string) =>
@@ -34,6 +48,8 @@ export const api = {
   testClaude: (provider: ClaudeProvider) => invoke<void>("test_claude", { provider }),
   importExport: (path: string) => invoke<LibrarySummary>("import_export", { path }),
   librarySummary: () => invoke<LibrarySummary>("library_summary"),
+  matchFilms: () => invoke<MatchProgress>("match_films"),
+  matchCounts: () => invoke<MatchCounts>("match_counts"),
 };
 
 // Rust errors arrive as plain strings (see AppError's Serialize impl).

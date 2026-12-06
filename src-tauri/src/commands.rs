@@ -1,11 +1,12 @@
 //! Functions the React UI calls with `invoke("name", { ...args })`.
 
 use serde::Serialize;
-use tauri::State;
+use tauri::{AppHandle, State};
 
 use crate::claude::{self, Backend, ProviderChoice};
 use crate::error::{AppError, AppResult};
 use crate::import::{self, ImportSummary};
+use crate::matcher::{self, MatchCounts, MatchProgress};
 use crate::secrets::{self, Provider};
 use crate::{AppState, db, tmdb};
 
@@ -160,6 +161,17 @@ pub async fn import_export(state: State<'_, AppState>, path: String) -> AppResul
 #[tauri::command]
 pub fn library_summary(state: State<'_, AppState>) -> AppResult<ImportSummary> {
     import::summarize(&state.db.lock().unwrap())
+}
+
+/// Matches every not-yet-matched film to TMDB. Progress arrives as `match-progress` events.
+#[tauri::command]
+pub async fn match_films(app: AppHandle) -> AppResult<MatchProgress> {
+    matcher::run(app).await
+}
+
+#[tauri::command]
+pub fn match_counts(state: State<'_, AppState>) -> AppResult<MatchCounts> {
+    matcher::counts(&state.db.lock().unwrap())
 }
 
 fn normalize_username(raw: &str) -> AppResult<Option<String>> {
