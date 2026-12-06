@@ -10,6 +10,7 @@ import FixMatches from "./pages/FixMatches";
 import Library from "./pages/Library";
 import Settings from "./pages/Settings";
 import Taste from "./pages/Taste";
+import ForYou from "./pages/ForYou";
 import "./global.css";
 
 const queryClient = new QueryClient({
@@ -23,6 +24,7 @@ const router = createHashRouter([
     element: <Layout />,
     children: [
       { index: true, element: <Home /> },
+      { path: "for-you", element: <ForYou /> },
       { path: "taste", element: <Taste /> },
       { path: "library", element: <Library /> },
       { path: "import", element: <Import /> },

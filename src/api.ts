@@ -104,6 +104,35 @@ export interface TasteProfile {
   loggedByYear: Bucket[];
 }
 
+export interface Recommendation {
+  tmdbId: number;
+  title: string;
+  year: number | null;
+  runtime: number | null;
+  overview: string | null;
+  poster: string | null;
+  directors: string[];
+  genres: string[];
+  cast: string[];
+  score: number;
+  reason: string | null;
+  because: string[];
+  inWatchlist: boolean;
+}
+
+export interface RecsView {
+  items: Recommendation[];
+  generatedAt: string | null;
+  reasonsBy: string | null;
+  claudeError: string | null;
+}
+
+export interface RecsProgress {
+  stage: string;
+  done: number;
+  total: number;
+}
+
 export const api = {
   getSettings: () => invoke<Settings>("get_settings"),
   setLetterboxdUsername: (username: string) =>
@@ -125,6 +154,9 @@ export const api = {
   matchFilm: (filmId: number, tmdbId: number) => invoke<void>("match_film", { filmId, tmdbId }),
   syncRss: () => invoke<SyncSummary>("sync_rss"),
   tasteProfile: () => invoke<TasteProfile>("taste_profile"),
+  recommendations: () => invoke<RecsView>("get_recommendations"),
+  refreshRecommendations: () => invoke<RecsView>("refresh_recommendations"),
+  dismissRecommendation: (tmdbId: number) => invoke<void>("dismiss_recommendation", { tmdbId }),
 };
 
 // Rust errors arrive as plain strings (see AppError's Serialize impl).
