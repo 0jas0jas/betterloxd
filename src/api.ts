@@ -51,6 +51,22 @@ export interface LibraryFilm {
   reviewed: boolean;
 }
 
+export interface UnmatchedFilm {
+  id: number;
+  name: string;
+  year: number | null;
+  letterboxdUri: string | null;
+}
+
+export interface SearchHit {
+  tmdbId: number;
+  title: string;
+  originalTitle: string | null;
+  year: number | null;
+  overview: string | null;
+  posterUrl: string | null;
+}
+
 export const api = {
   getSettings: () => invoke<Settings>("get_settings"),
   setLetterboxdUsername: (username: string) =>
@@ -66,6 +82,10 @@ export const api = {
   matchCounts: () => invoke<MatchCounts>("match_counts"),
   listLibrary: (shelf: Shelf, sort: SortBy) =>
     invoke<LibraryFilm[]>("list_library", { shelf, sort }),
+  listUnmatched: () => invoke<UnmatchedFilm[]>("list_unmatched"),
+  searchTmdb: (query: string, year: number | null) =>
+    invoke<SearchHit[]>("search_tmdb", { query, year }),
+  matchFilm: (filmId: number, tmdbId: number) => invoke<void>("match_film", { filmId, tmdbId }),
 };
 
 // Rust errors arrive as plain strings (see AppError's Serialize impl).

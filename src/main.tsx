@@ -6,6 +6,7 @@ import { createHashRouter, RouterProvider } from "react-router";
 import Layout from "./Layout";
 import Home from "./pages/Home";
 import Import from "./pages/Import";
+import FixMatches from "./pages/FixMatches";
 import Library from "./pages/Library";
 import Settings from "./pages/Settings";
 import "./global.css";
@@ -23,6 +24,7 @@ const router = createHashRouter([
       { index: true, element: <Home /> },
       { path: "library", element: <Library /> },
       { path: "import", element: <Import /> },
+      { path: "fix-matches", element: <FixMatches /> },
       { path: "settings", element: <Settings /> },
     ],
   },

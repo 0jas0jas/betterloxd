@@ -151,8 +151,14 @@ function MatchSection({ matching }: { matching: ReturnType<typeof useMatchRun> }
             <p className={styles.muted}>
               {counts.data.matched.toLocaleString()} matched
               {counts.data.pending > 0 && ` · ${counts.data.pending.toLocaleString()} waiting`}
-              {counts.data.unmatched > 0 &&
-                ` · ${counts.data.unmatched.toLocaleString()} couldn't be found`}
+              {counts.data.unmatched > 0 && (
+                <>
+                  {" · "}
+                  <Link to="/fix-matches">
+                    {counts.data.unmatched.toLocaleString()} couldn't be found, fix them
+                  </Link>
+                </>
+              )}
             </p>
           )}
           {running && (
