@@ -2,6 +2,7 @@ mod claude;
 mod commands;
 mod db;
 mod error;
+mod import;
 mod secrets;
 mod tmdb;
 
@@ -39,6 +40,8 @@ pub fn run() {
             commands::test_api_key,
             commands::set_claude_provider,
             commands::test_claude,
+            commands::import_export,
+            commands::library_summary,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

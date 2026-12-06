@@ -6,6 +6,7 @@ use tauri::State;
 use crate::error::{AppError, AppResult};
 use crate::secrets::{self, Provider};
 use crate::claude::{self, Backend, ProviderChoice};
+use crate::import::{self, ImportSummary};
 use crate::{AppState, db, tmdb};
 
 const USERNAME_KEY: &str = "letterboxd_username";
@@ -110,6 +111,32 @@ pub async fn test_claude(state: State<'_, AppState>, provider: ProviderChoice) -
     } else {
         Err(AppError::Other("Claude answered, but not as expected.".into()))
     }
+}
+
+/// Imports a Letterboxd export ZIP from disk. Safe to run again with a newer export.
+#[tauri::command]
+pub async fn import_export(state: State<'_, AppState>, path: String) -> AppResult<ImportSummary> {
+    let data = blocking(move || {
+        let file = std::fs::File::open(&path)
+            .map_err(|e| AppError::Invalid(format!("Couldn't open {path}: {e}")))?;
+        import::export::read_zip(std::io::BufReader::new(file))
+    })
+    .await?;
+
+    let mut conn = state.db.lock().unwrap();
+    let summary = import::apply(&mut conn, &data)?;
+    // Fill in the username from the export's profile if it wasn't set yet.
+    if db::get_setting(&conn, USERNAME_KEY)?.is_none()
+        && let Some(Ok(Some(name))) = data.username.as_deref().map(normalize_username)
+    {
+        db::set_setting(&conn, USERNAME_KEY, Some(&name))?;
+    }
+    Ok(summary)
+}
+
+#[tauri::command]
+pub fn library_summary(state: State<'_, AppState>) -> AppResult<ImportSummary> {
+    import::summarize(&state.db.lock().unwrap())
 }
 
 fn normalize_username(raw: &str) -> AppResult<Option<String>> {
