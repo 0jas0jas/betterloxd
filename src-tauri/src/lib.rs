@@ -1,0 +1,40 @@
+mod claude;
+mod commands;
+mod db;
+mod error;
+mod secrets;
+mod tmdb;
+
+use std::sync::Mutex;
+
+use tauri::Manager;
+
+pub struct AppState {
+    pub db: Mutex<rusqlite::Connection>,
+    pub http: reqwest::Client,
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_opener::init())
+        .setup(|app| {
+            // ~/.local/share/com.betterloxd.app on Linux
+            let data_dir = app.path().app_data_dir()?;
+            std::fs::create_dir_all(&data_dir)?;
+            let conn = db::open(&data_dir.join("betterloxd.sqlite3"))?;
+            let http = reqwest::Client::builder()
+                .user_agent(concat!("Betterloxd/", env!("CARGO_PKG_VERSION")))
+                .build()?;
+            app.manage(AppState { db: Mutex::new(conn), http });
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::get_settings,
+            commands::set_letterboxd_username,
+            commands::set_api_key,
+            commands::test_api_key,
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running tauri application");
+}

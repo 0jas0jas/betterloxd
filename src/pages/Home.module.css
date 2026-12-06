@@ -1,0 +1,78 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.page h1 {
+  font-size: 32px;
+  letter-spacing: -0.02em;
+}
+
+.lede {
+  color: var(--text-muted);
+  max-width: 56ch;
+  margin: 10px 0 0;
+}
+
+.error {
+  color: var(--danger);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.card h2 {
+  font-size: 17px;
+}
+
+.steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.steps li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.check {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1.5px solid var(--border);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.done {
+  color: var(--text-muted);
+}
+
+.done .check {
+  background: var(--ok);
+  border-color: var(--ok);
+  color: var(--bg);
+}
+
+.optional {
+  font-size: 12px;
+  color: var(--text-muted);
+  background: var(--surface-2);
+  padding: 1px 8px;
+  border-radius: 999px;
+}

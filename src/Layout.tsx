@@ -1,0 +1,36 @@
+import { NavLink, Outlet } from "react-router";
+import styles from "./Layout.module.css";
+
+const NAV = [
+  { to: "/", label: "Home", end: true },
+  { to: "/settings", label: "Settings" },
+];
+
+export default function Layout() {
+  return (
+    <div className={styles.shell}>
+      <nav className={styles.sidebar} aria-label="Main">
+        <div className={styles.brand}>
+          better<span>loxd</span>
+        </div>
+        {NAV.map((item) => (
+          <NavLink
+            key={item.to}
+            to={item.to}
+            end={item.end}
+            className={({ isActive }) => (isActive ? `${styles.link} ${styles.active}` : styles.link)}
+          >
+            {item.label}
+          </NavLink>
+        ))}
+        <p className={styles.attribution}>
+          Film data from TMDB. This product uses the TMDB API but is not endorsed or certified by
+          TMDB.
+        </p>
+      </nav>
+      <main className={styles.main}>
+        <Outlet />
+      </main>
+    </div>
+  );
+}
