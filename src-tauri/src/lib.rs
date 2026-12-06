@@ -10,6 +10,7 @@ mod rss_sync;
 mod secrets;
 mod taste;
 mod tmdb;
+mod watchlist;
 
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -70,6 +71,7 @@ pub fn run() {
             commands::get_recommendations,
             commands::refresh_recommendations,
             commands::dismiss_recommendation,
+            commands::pick_from_watchlist,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

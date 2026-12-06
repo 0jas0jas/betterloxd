@@ -12,6 +12,7 @@ use crate::recommend::{self, RecsView};
 use crate::rss_sync::{self, SyncSummary};
 use crate::secrets::{self, Provider};
 use crate::taste::{self, TasteProfile};
+use crate::watchlist::{self, PickRequest, PickView};
 use crate::{AppState, db, tmdb};
 
 const USERNAME_KEY: &str = "letterboxd_username";
@@ -270,6 +271,29 @@ pub async fn refresh_recommendations(app: AppHandle) -> AppResult<RecsView> {
 #[tauri::command]
 pub fn dismiss_recommendation(state: State<'_, AppState>, tmdb_id: i64) -> AppResult<()> {
     recommend::dismiss(&state.db.lock().unwrap(), tmdb_id)
+}
+
+/// Picks a few films from the watchlist for tonight.
+#[tauri::command]
+pub async fn pick_from_watchlist(
+    state: State<'_, AppState>,
+    request: PickRequest,
+) -> AppResult<PickView> {
+    let provider = current_provider(&state).await?;
+    // As with the feed, a Claude problem falls back to taste scores instead of failing.
+    let (configured, setup_error) = match claude::configure(provider).await {
+        Ok(c) => (c, None),
+        Err(e) => (None, Some(e.to_string())),
+    };
+    watchlist::pick(
+        &state.http,
+        &state.db,
+        &state.data_dir,
+        configured.as_ref(),
+        setup_error,
+        request,
+    )
+    .await
 }
 
 fn normalize_username(raw: &str) -> AppResult<Option<String>> {

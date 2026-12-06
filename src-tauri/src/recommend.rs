@@ -491,9 +491,9 @@ fn excluded(conn: &Connection) -> AppResult<HashSet<i64>> {
 
 // ---------- Scoring ----------
 
-type Weights = HashMap<(&'static str, i64), f64>;
+pub(crate) type Weights = HashMap<(&'static str, i64), f64>;
 
-fn weights(conn: &Connection, kinds: &[&'static str]) -> AppResult<Weights> {
+pub(crate) fn weights(conn: &Connection, kinds: &[&'static str]) -> AppResult<Weights> {
     let mut out = Weights::new();
     for kind in kinds {
         for s in taste::feature_scores(conn, kind)? {
@@ -513,7 +513,7 @@ fn mean(xs: impl Iterator<Item = f64>) -> f64 {
 }
 
 /// A film's features as (kind, feature_id, billing order).
-fn features_of(conn: &Connection, tmdb_id: i64) -> AppResult<Vec<(String, i64, i64)>> {
+pub(crate) fn features_of(conn: &Connection, tmdb_id: i64) -> AppResult<Vec<(String, i64, i64)>> {
     let mut stmt =
         conn.prepare("SELECT kind, feature_id, ord FROM tmdb_features WHERE tmdb_id = ?1")?;
     Ok(stmt
@@ -523,7 +523,7 @@ fn features_of(conn: &Connection, tmdb_id: i64) -> AppResult<Vec<(String, i64, i
 
 /// How well a film's people, genres and themes fit the user's taste, roughly in
 /// "stars above your average".
-fn taste_score(features: &[(String, i64, i64)], weights: &Weights) -> f64 {
+pub(crate) fn taste_score(features: &[(String, i64, i64)], weights: &Weights) -> f64 {
     let of = |kind: &'static str| {
         features
             .iter()
@@ -560,7 +560,7 @@ fn support(c: &Candidate) -> f64 {
 }
 
 /// A small nudge toward films TMDB users rate well.
-fn quality(vote_average: f64) -> f64 {
+pub(crate) fn quality(vote_average: f64) -> f64 {
     0.2 * (vote_average - 6.5)
 }
 
@@ -583,7 +583,7 @@ their history and to what they say in their reviews. Don't summarise the plot, d
 anything, and avoid generic praise such as \"masterpiece\" or \"must-see\". If a film is a \
 stretch, say what makes it worth the risk.";
 
-fn picks_schema() -> Value {
+pub(crate) fn picks_schema() -> Value {
     json!({
         "type": "object",
         "properties": {
@@ -608,7 +608,11 @@ fn picks_schema() -> Value {
 
 /// Claude's picks in order (unknown or repeated ids dropped), topped up from the local
 /// ranking if it returned fewer than `size`.
-fn merge_picks(answer: &Value, shortlist: &[i64], size: usize) -> Vec<(i64, Option<String>)> {
+pub(crate) fn merge_picks(
+    answer: &Value,
+    shortlist: &[i64],
+    size: usize,
+) -> Vec<(i64, Option<String>)> {
     let mut out: Vec<(i64, Option<String>)> = Vec::new();
     for p in answer["picks"].as_array().into_iter().flatten() {
         let Some(id) = p["tmdb_id"].as_i64() else {
@@ -637,7 +641,7 @@ fn merge_picks(answer: &Value, shortlist: &[i64], size: usize) -> Vec<(i64, Opti
     out
 }
 
-fn truncate(s: &str, max_chars: usize) -> String {
+pub(crate) fn truncate(s: &str, max_chars: usize) -> String {
     match s.char_indices().nth(max_chars) {
         Some((i, _)) => format!("{}…", s[..i].trim_end()),
         None => s.to_owned(),
@@ -649,6 +653,32 @@ fn stars(r: f64) -> String {
 }
 
 fn build_prompt(conn: &Connection, shortlist: &[Candidate]) -> AppResult<String> {
+    use std::fmt::Write;
+    let mut out = taste_context(conn)?;
+    let _ = writeln!(
+        out,
+        "\n## Shortlist ({} films they haven't seen, best local match first)",
+        shortlist.len()
+    );
+    for c in shortlist {
+        film_entry(
+            conn,
+            &mut out,
+            c.movie.id,
+            &c.because,
+            Some(c.movie.vote_average),
+        )?;
+    }
+    let _ = writeln!(
+        out,
+        "\nPick the {FEED_SIZE} films from the shortlist this person is most likely to love, \
+         best first, each with its reason."
+    );
+    Ok(out)
+}
+
+/// Who the user is as a viewer: taste profile, best and worst films, recent reviews.
+pub(crate) fn taste_context(conn: &Connection) -> AppResult<String> {
     use std::fmt::Write;
     let p = taste::profile(conn)?;
     let mut out = String::new();
@@ -730,17 +760,23 @@ fn build_prompt(conn: &Connection, shortlist: &[Candidate]) -> AppResult<String>
             let _ = writeln!(out, "- {name}{year}{rating}: \"{text}\"");
         }
     }
+    Ok(out)
+}
 
-    let _ = writeln!(
-        out,
-        "\n## Shortlist ({} films they haven't seen, best local match first)",
-        shortlist.len()
-    );
-    for c in shortlist {
-        let Some(card) = card(conn, c.movie.id)? else {
-            continue;
+/// One film in a shortlist sent to Claude.
+pub(crate) fn film_entry(
+    conn: &Connection,
+    out: &mut String,
+    tmdb_id: i64,
+    because: &[String],
+    vote_average: Option<f64>,
+) -> AppResult<()> {
+    use std::fmt::Write;
+    {
+        let Some(card) = card(conn, tmdb_id)? else {
+            return Ok(());
         };
-        let keywords = names(conn, c.movie.id, "keyword", 8)?;
+        let keywords = names(conn, tmdb_id, "keyword", 8)?;
         let _ = write!(out, "\n[tmdb_id {}] {}", card.tmdb_id, card.title);
         if let Some(y) = card.year {
             let _ = write!(out, " ({y})");
@@ -753,18 +789,18 @@ fn build_prompt(conn: &Connection, shortlist: &[Candidate]) -> AppResult<String>
         out.push_str(&field("Genres", &card.genres).unwrap_or_default());
         out.push_str(&field("Starring", &card.cast).unwrap_or_default());
         out.push_str(&field("Keywords", &keywords).unwrap_or_default());
-        out.push_str(&field("Suggested by their", &c.because).unwrap_or_default());
-        let _ = writeln!(out, "TMDB rating: {:.1}", c.movie.vote_average);
+        out.push_str(&field("Suggested by their", because).unwrap_or_default());
+        if let Some(r) = card.runtime.filter(|r| *r > 0) {
+            let _ = writeln!(out, "Runtime: {r} min");
+        }
+        if let Some(v) = vote_average {
+            let _ = writeln!(out, "TMDB rating: {v:.1}");
+        }
         if let Some(o) = card.overview.as_deref().filter(|o| !o.is_empty()) {
             let _ = writeln!(out, "Overview: {}", truncate(o, 350));
         }
     }
-    let _ = writeln!(
-        out,
-        "\nPick the {FEED_SIZE} films from the shortlist this person is most likely to love, \
-         best first, each with its reason."
-    );
-    Ok(out)
+    Ok(())
 }
 
 // ---------- Reading the feed ----------
@@ -835,28 +871,18 @@ pub fn load(conn: &Connection, data_dir: &Path) -> AppResult<RecsView> {
             Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))
         })?
         .collect::<Result<_, _>>()?;
-    let posters = posters_dir(data_dir);
     let mut items = Vec::new();
     for (tmdb_id, score, reason, because, in_watchlist) in rows {
-        let Some(c) = card(conn, tmdb_id)? else {
-            continue;
-        };
-        let poster = posters.join(format!("{tmdb_id}.jpg"));
-        items.push(Recommendation {
+        let because = serde_json::from_str(&because).unwrap_or_default();
+        items.extend(to_recommendation(
+            conn,
+            data_dir,
             tmdb_id,
-            title: c.title,
-            year: c.year,
-            runtime: c.runtime,
-            overview: c.overview,
-            poster: poster.exists().then(|| poster.display().to_string()),
-            directors: c.directors,
-            genres: c.genres,
-            cast: c.cast,
             score,
             reason,
-            because: serde_json::from_str(&because).unwrap_or_default(),
+            because,
             in_watchlist,
-        });
+        )?);
     }
     Ok(RecsView {
         items,
@@ -864,6 +890,37 @@ pub fn load(conn: &Connection, data_dir: &Path) -> AppResult<RecsView> {
         reasons_by: db::get_setting(conn, REASONS_BY_KEY)?,
         claude_error: db::get_setting(conn, CLAUDE_ERROR_KEY)?,
     })
+}
+
+/// A film ready for the UI, or None if its TMDB details aren't stored.
+pub(crate) fn to_recommendation(
+    conn: &Connection,
+    data_dir: &Path,
+    tmdb_id: i64,
+    score: f64,
+    reason: Option<String>,
+    because: Vec<String>,
+    in_watchlist: bool,
+) -> AppResult<Option<Recommendation>> {
+    let Some(c) = card(conn, tmdb_id)? else {
+        return Ok(None);
+    };
+    let poster = posters_dir(data_dir).join(format!("{tmdb_id}.jpg"));
+    Ok(Some(Recommendation {
+        tmdb_id,
+        title: c.title,
+        year: c.year,
+        runtime: c.runtime,
+        overview: c.overview,
+        poster: poster.exists().then(|| poster.display().to_string()),
+        directors: c.directors,
+        genres: c.genres,
+        cast: c.cast,
+        score,
+        reason,
+        because,
+        in_watchlist,
+    }))
 }
 
 pub fn dismiss(conn: &Connection, tmdb_id: i64) -> AppResult<()> {
