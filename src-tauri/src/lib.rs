@@ -5,6 +5,7 @@ mod error;
 mod import;
 mod library;
 mod matcher;
+mod rss_sync;
 mod secrets;
 mod tmdb;
 
@@ -59,6 +60,7 @@ pub fn run() {
             commands::list_unmatched,
             commands::search_tmdb,
             commands::match_film,
+            commands::sync_rss,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

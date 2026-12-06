@@ -78,6 +78,16 @@ pub fn apply(conn: &mut Connection, data: &ExportData) -> AppResult<ImportSummar
         keys.insert(entry.entry_uri.as_str());
     }
 
+    // Entries synced from RSS that this export now covers (same film, same watch date).
+    tx.execute(
+        "DELETE FROM diary_entries
+         WHERE source = 'rss' AND EXISTS (
+             SELECT 1 FROM diary_entries e
+             WHERE e.source = 'export' AND e.film_id = diary_entries.film_id
+               AND e.watched_date IS diary_entries.watched_date)",
+        [],
+    )?;
+
     // Entries deleted on Letterboxd since the last export.
     let stale: Vec<String> = {
         let mut stmt =

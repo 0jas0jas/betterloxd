@@ -8,11 +8,13 @@ use crate::error::{AppError, AppResult};
 use crate::import::{self, ImportSummary};
 use crate::library::{self, LibraryFilm, Shelf, SortBy};
 use crate::matcher::{self, MatchCounts, MatchProgress, UnmatchedFilm};
+use crate::rss_sync::{self, SyncSummary};
 use crate::secrets::{self, Provider};
 use crate::{AppState, db, tmdb};
 
 const USERNAME_KEY: &str = "letterboxd_username";
 const CLAUDE_PROVIDER_KEY: &str = "claude_provider";
+const RSS_LAST_SYNC_KEY: &str = "rss_last_sync";
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -24,6 +26,8 @@ pub struct SettingsView {
     claude_provider: ProviderChoice,
     /// Where Claude Code was found, if it's installed.
     claude_cli_path: Option<String>,
+    /// When the Letterboxd RSS feed was last synced (UTC, "YYYY-MM-DD HH:MM:SS").
+    last_rss_sync: Option<String>,
     /// Set when the OS keychain can't be reached, so the UI can explain why keys won't save.
     keychain_error: Option<String>,
 }
@@ -39,11 +43,12 @@ async fn blocking<T: Send + 'static>(
 
 #[tauri::command]
 pub async fn get_settings(state: State<'_, AppState>) -> AppResult<SettingsView> {
-    let (letterboxd_username, saved_provider) = {
+    let (letterboxd_username, saved_provider, last_rss_sync) = {
         let conn = state.db.lock().unwrap();
         (
             db::get_setting(&conn, USERNAME_KEY)?,
             db::get_setting(&conn, CLAUDE_PROVIDER_KEY)?,
+            db::get_setting(&conn, RSS_LAST_SYNC_KEY)?,
         )
     };
     let keys = blocking(|| {
@@ -68,6 +73,7 @@ pub async fn get_settings(state: State<'_, AppState>) -> AppResult<SettingsView>
         has_anthropic_key,
         claude_provider,
         claude_cli_path: cli.map(|p| p.display().to_string()),
+        last_rss_sync,
         keychain_error,
     })
 }
@@ -230,6 +236,22 @@ pub async fn search_tmdb(
 #[tauri::command]
 pub async fn match_film(state: State<'_, AppState>, film_id: i64, tmdb_id: i64) -> AppResult<()> {
     matcher::match_manually(&state, film_id, tmdb_id).await
+}
+
+/// Pulls new diary entries and reviews from the user's public Letterboxd RSS feed.
+/// Films it adds still need TMDB details; run match_films afterwards.
+#[tauri::command]
+pub async fn sync_rss(state: State<'_, AppState>) -> AppResult<SyncSummary> {
+    let username = db::get_setting(&state.db.lock().unwrap(), USERNAME_KEY)?.ok_or_else(|| {
+        AppError::Invalid("Set your Letterboxd username in Settings first.".into())
+    })?;
+    let xml = rss_sync::fetch(&state.http, &username).await?;
+    let entries = rss_sync::parse(&xml)?;
+    let mut conn = state.db.lock().unwrap();
+    let summary = rss_sync::apply(&mut conn, &entries)?;
+    let now: String = conn.query_row("SELECT datetime('now')", [], |r| r.get(0))?;
+    db::set_setting(&conn, RSS_LAST_SYNC_KEY, Some(&now))?;
+    Ok(summary)
 }
 
 fn normalize_username(raw: &str) -> AppResult<Option<String>> {

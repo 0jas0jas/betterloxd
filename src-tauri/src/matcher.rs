@@ -78,12 +78,13 @@ pub async fn run(app: AppHandle) -> AppResult<MatchProgress> {
     let posters = posters_dir(&state.data_dir);
     std::fs::create_dir_all(&posters).map_err(|e| AppError::Other(e.to_string()))?;
 
-    let pending: Vec<(i64, String, Option<i64>)> = {
+    // Films from the RSS feed arrive with a TMDB id already; the rest need a search.
+    let pending: Vec<(i64, String, Option<i64>, Option<i64>)> = {
         let conn = state.db.lock().unwrap();
         let mut stmt = conn.prepare(
-            "SELECT id, name, year FROM films WHERE match_status = 'pending' ORDER BY id",
+            "SELECT id, name, year, tmdb_id FROM films WHERE match_status = 'pending' ORDER BY id",
         )?;
-        stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+        stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
             .collect::<Result<_, _>>()?
     };
 
@@ -97,13 +98,17 @@ pub async fn run(app: AppHandle) -> AppResult<MatchProgress> {
     let mut tasks = JoinSet::new();
     loop {
         while tasks.len() < IN_FLIGHT {
-            let Some((film_id, name, year)) = queue.next() else {
+            let Some((film_id, name, year, known_id)) = queue.next() else {
                 break;
             };
             let (http, key, posters) = (state.http.clone(), key.clone(), posters.clone());
-            tasks.spawn(
-                async move { (film_id, match_one(&http, &key, &name, year, &posters).await) },
-            );
+            tasks.spawn(async move {
+                let outcome = match known_id {
+                    Some(id) => fetch_and_cache(&http, &key, id, &posters).await.map(Some),
+                    None => match_one(&http, &key, &name, year, &posters).await,
+                };
+                (film_id, outcome)
+            });
         }
         let Some(joined) = tasks.join_next().await else {
             break;
