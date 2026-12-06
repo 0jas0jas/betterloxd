@@ -1,8 +1,9 @@
 //! Works out what the user likes from their ratings, likes and TMDB features.
 //!
 //! Each watched film contributes a signal: how far its rating is from the user's own
-//! average (a 4.5 from someone who averages 3.5 counts as +1), plus a small bonus if it's
-//! liked. A feature's score is the sum of its films' signals divided by (films + PRIOR),
+//! average (a 4.5 from someone who averages 3.5 counts as +1), plus a like term that is also
+//! relative to the user: for someone who likes 90% of what they watch, a like adds little
+//! and a missing like counts against the film. A feature's score is the sum of its films' signals divided by (films + PRIOR),
 //! which pulls features seen in only one or two films toward zero.
 
 use std::collections::HashMap;
@@ -14,8 +15,8 @@ use crate::error::AppResult;
 
 /// Pretend every feature also appeared in this many neutral films.
 const PRIOR: f64 = 2.0;
-/// Extra signal for a liked film.
-const LIKE_BONUS: f64 = 0.5;
+/// How much liking (vs. not liking) a film can move its signal.
+const LIKE_WEIGHT: f64 = 0.5;
 const TOP_N: usize = 10;
 
 #[derive(Debug, Clone, Serialize)]
@@ -72,6 +73,11 @@ pub fn mean_rating(conn: &Connection) -> AppResult<Option<f64>> {
 
 /// Signals for every watched film with TMDB details, keyed by tmdb_id.
 fn film_signals(conn: &Connection, mean: f64) -> AppResult<HashMap<i64, FilmSignal>> {
+    let like_rate: f64 = conn.query_row(
+        "SELECT COALESCE(AVG(liked), 0) FROM films WHERE watched = 1",
+        [],
+        |r| r.get(0),
+    )?;
     let mut stmt = conn.prepare(
         "SELECT f.tmdb_id, MAX(f.rating), MAX(f.liked) FROM films f
          JOIN tmdb_movies m ON m.tmdb_id = f.tmdb_id
@@ -81,7 +87,8 @@ fn film_signals(conn: &Connection, mean: f64) -> AppResult<HashMap<i64, FilmSign
     let rows = stmt.query_map([], |r| {
         let rating: Option<f64> = r.get(1)?;
         let liked: bool = r.get(2)?;
-        let signal = rating.map_or(0.0, |x| x - mean) + if liked { LIKE_BONUS } else { 0.0 };
+        let like = if liked { 1.0 } else { 0.0 };
+        let signal = rating.map_or(0.0, |x| x - mean) + LIKE_WEIGHT * (like - like_rate);
         Ok((r.get::<_, i64>(0)?, FilmSignal { rating, signal }))
     })?;
     Ok(rows.collect::<Result<_, _>>()?)
@@ -239,13 +246,16 @@ mod tests {
         let conn = library();
         let scores = feature_scores(&conn, "director").unwrap();
         let get = |name: &str| scores.iter().find(|s| s.name == name).unwrap().clone();
-        // A: (1.5 * 3 + 0.5 like) / (3 + 2) = 1.0
-        assert!((get("A").score - 1.0).abs() < 1e-9);
+        let p = 2.0 / 7.0; // like rate: 2 of 7 watched films are liked
+        let like = |liked: bool| LIKE_WEIGHT * (if liked { 1.0 } else { 0.0 } - p);
+        // A: three films at +1.5, one liked, over (3 films + PRIOR 2).
+        let a = (1.5 * 3.0 + like(true) + 2.0 * like(false)) / 5.0;
+        assert!((get("A").score - a).abs() < 1e-9);
         assert_eq!(get("A").avg_rating, Some(5.0));
-        // B: (-1.5 * 3) / 5 = -0.9
-        assert!((get("B").score + 0.9).abs() < 1e-9);
-        // Once: an unrated but liked film counts a little: 0.5 / 3.
-        assert!((get("Once").score - 0.5 / 3.0).abs() < 1e-9);
+        let b = (-1.5 * 3.0 + 3.0 * like(false)) / 5.0;
+        assert!((get("B").score - b).abs() < 1e-9);
+        // Once: an unrated but liked film still counts a little.
+        assert!((get("Once").score - like(true) / 3.0).abs() < 1e-9);
         assert_eq!(get("Once").avg_rating, None);
     }
 
@@ -281,5 +291,56 @@ mod tests {
         assert_eq!(p.watched, 0);
         assert!(p.directors.is_empty());
         assert_eq!(p.mean_rating, None);
+    }
+}
+
+/// Prints the profile of a real database (opened read-only).
+/// Run with: BETTERLOXD_DB=~/.local/share/com.betterloxd.app/betterloxd.sqlite3 cargo test -- --ignored real_profile --nocapture
+#[cfg(test)]
+mod live {
+    #[test]
+    #[ignore]
+    fn real_profile() {
+        let path = std::env::var("BETTERLOXD_DB").expect("set BETTERLOXD_DB");
+        let conn =
+            rusqlite::Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
+                .unwrap();
+        let p = super::profile(&conn).unwrap();
+        let fmt = |v: &[super::FeatureStat]| {
+            v.iter()
+                .map(|s| format!("{} ({}f, {:+.2})", s.name, s.films, s.score))
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+        println!(
+            "watched {} rated {} mean {:.2} hours {:.0}",
+            p.watched,
+            p.rated,
+            p.mean_rating.unwrap_or(0.0),
+            p.hours
+        );
+        println!(
+            "histogram {:?}",
+            p.histogram.iter().map(|b| b.count).collect::<Vec<_>>()
+        );
+        println!("directors: {}", fmt(&p.directors));
+        println!("cast: {}", fmt(&p.cast));
+        println!("genres+: {}", fmt(&p.genres_loved));
+        println!("genres-: {}", fmt(&p.genres_cooler));
+        println!("keywords: {}", fmt(&p.keywords));
+        println!(
+            "decades {:?}",
+            p.decades
+                .iter()
+                .map(|b| (&b.label, b.count))
+                .collect::<Vec<_>>()
+        );
+        println!(
+            "logged {:?}",
+            p.logged_by_year
+                .iter()
+                .map(|b| (&b.label, b.count))
+                .collect::<Vec<_>>()
+        );
     }
 }
