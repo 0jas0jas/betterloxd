@@ -5,9 +5,11 @@ use tauri::State;
 
 use crate::error::{AppError, AppResult};
 use crate::secrets::{self, Provider};
-use crate::{AppState, claude, db, tmdb};
+use crate::claude::{self, Backend, ProviderChoice};
+use crate::{AppState, db, tmdb};
 
 const USERNAME_KEY: &str = "letterboxd_username";
+const CLAUDE_PROVIDER_KEY: &str = "claude_provider";
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -15,6 +17,10 @@ pub struct SettingsView {
     letterboxd_username: Option<String>,
     has_tmdb_key: bool,
     has_anthropic_key: bool,
+    /// The Claude option in use: the saved choice, or a sensible default if none was saved.
+    claude_provider: ProviderChoice,
+    /// Where Claude Code was found, if it's installed.
+    claude_cli_path: Option<String>,
     /// Set when the OS keychain can't be reached, so the UI can explain why keys won't save.
     keychain_error: Option<String>,
 }
@@ -30,13 +36,80 @@ async fn blocking<T: Send + 'static>(
 
 #[tauri::command]
 pub async fn get_settings(state: State<'_, AppState>) -> AppResult<SettingsView> {
-    let letterboxd_username = db::get_setting(&state.db.lock().unwrap(), USERNAME_KEY)?;
+    let (letterboxd_username, saved_provider) = {
+        let conn = state.db.lock().unwrap();
+        (db::get_setting(&conn, USERNAME_KEY)?, db::get_setting(&conn, CLAUDE_PROVIDER_KEY)?)
+    };
     let keys = blocking(|| Ok((secrets::get(Provider::Tmdb)?, secrets::get(Provider::Anthropic)?))).await;
     let (has_tmdb_key, has_anthropic_key, keychain_error) = match keys {
         Ok((t, a)) => (t.is_some(), a.is_some(), None),
         Err(e) => (false, false, Some(e.to_string())),
     };
-    Ok(SettingsView { letterboxd_username, has_tmdb_key, has_anthropic_key, keychain_error })
+    let cli = claude::find_cli();
+    let claude_provider = saved_provider
+        .as_deref()
+        .and_then(ProviderChoice::parse)
+        .unwrap_or_else(|| default_provider(cli.is_some(), has_anthropic_key));
+    Ok(SettingsView {
+        letterboxd_username,
+        has_tmdb_key,
+        has_anthropic_key,
+        claude_provider,
+        claude_cli_path: cli.map(|p| p.display().to_string()),
+        keychain_error,
+    })
+}
+
+/// Until the user picks, prefer Claude Code (no key or billing), then a saved API key.
+fn default_provider(has_cli: bool, has_api_key: bool) -> ProviderChoice {
+    if has_cli {
+        ProviderChoice::Cli
+    } else if has_api_key {
+        ProviderChoice::Api
+    } else {
+        ProviderChoice::Off
+    }
+}
+
+#[tauri::command]
+pub fn set_claude_provider(state: State<'_, AppState>, provider: ProviderChoice) -> AppResult<()> {
+    db::set_setting(&state.db.lock().unwrap(), CLAUDE_PROVIDER_KEY, Some(provider.as_str()))
+}
+
+/// Sends one tiny real request through the chosen option, so a pass means
+/// recommendations will work. For Claude Code it checks the sign-in first.
+#[tauri::command]
+pub async fn test_claude(state: State<'_, AppState>, provider: ProviderChoice) -> AppResult<()> {
+    let schema = serde_json::json!({
+        "type": "object",
+        "properties": { "ok": { "type": "boolean" } },
+        "required": ["ok"],
+        "additionalProperties": false,
+    });
+    let system = "You are a connection check. Answer only with the requested JSON.";
+    let prompt = "Reply with ok set to true.";
+
+    let answer = match provider {
+        ProviderChoice::Off => return Ok(()),
+        ProviderChoice::Cli => {
+            let exe = claude::find_cli().ok_or_else(|| {
+                AppError::Invalid("Claude Code isn't installed, or Betterloxd can't find it.".into())
+            })?;
+            claude::cli_status(&exe).await?;
+            let backend = Backend::Cli { exe: &exe, workdir: &state.data_dir };
+            claude::complete_json(backend, system, prompt, &schema).await?
+        }
+        ProviderChoice::Api => {
+            let key = blocking(|| secrets::require(Provider::Anthropic)).await?;
+            let backend = Backend::Api { http: &state.http, key: &key };
+            claude::complete_json(backend, system, prompt, &schema).await?
+        }
+    };
+    if answer["ok"] == true {
+        Ok(())
+    } else {
+        Err(AppError::Other("Claude answered, but not as expected.".into()))
+    }
 }
 
 fn normalize_username(raw: &str) -> AppResult<Option<String>> {
@@ -86,7 +159,14 @@ pub async fn test_api_key(state: State<'_, AppState>, provider: Provider) -> App
 
 #[cfg(test)]
 mod tests {
-    use super::normalize_username;
+    use super::{ProviderChoice, default_provider, normalize_username};
+
+    #[test]
+    fn default_provider_prefers_claude_code_then_api_key() {
+        assert_eq!(default_provider(true, true), ProviderChoice::Cli);
+        assert_eq!(default_provider(false, true), ProviderChoice::Api);
+        assert_eq!(default_provider(false, false), ProviderChoice::Off);
+    }
 
     #[test]
     fn username_accepts_bare_names_and_profile_urls() {

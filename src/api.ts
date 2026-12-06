@@ -2,11 +2,14 @@
 import { invoke } from "@tauri-apps/api/core";
 
 export type Provider = "tmdb" | "anthropic";
+export type ClaudeProvider = "cli" | "api" | "off";
 
 export interface Settings {
   letterboxdUsername: string | null;
   hasTmdbKey: boolean;
   hasAnthropicKey: boolean;
+  claudeProvider: ClaudeProvider;
+  claudeCliPath: string | null;
   keychainError: string | null;
 }
 
@@ -16,6 +19,9 @@ export const api = {
     invoke<string | null>("set_letterboxd_username", { username }),
   setApiKey: (provider: Provider, key: string) => invoke<void>("set_api_key", { provider, key }),
   testApiKey: (provider: Provider) => invoke<void>("test_api_key", { provider }),
+  setClaudeProvider: (provider: ClaudeProvider) =>
+    invoke<void>("set_claude_provider", { provider }),
+  testClaude: (provider: ClaudeProvider) => invoke<void>("test_claude", { provider }),
 };
 
 // Rust errors arrive as plain strings (see AppError's Serialize impl).

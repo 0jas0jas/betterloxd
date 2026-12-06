@@ -25,6 +25,7 @@ rusqlite = { version = "0.43.0", features = ["bundled"] }
 keyring = "4.2.0"
 thiserror = "2.0.21"
 reqwest = { version = "0.13.5", default-features = false, features = ["gzip", "http2", "json", "query", "rustls"] }
+tokio = { version = "1.54.1", features = ["process", "time", "io-util", "rt", "macros"] }
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration

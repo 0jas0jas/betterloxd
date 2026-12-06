@@ -5,6 +5,7 @@ mod error;
 mod secrets;
 mod tmdb;
 
+use std::path::PathBuf;
 use std::sync::Mutex;
 
 use tauri::Manager;
@@ -12,6 +13,8 @@ use tauri::Manager;
 pub struct AppState {
     pub db: Mutex<rusqlite::Connection>,
     pub http: reqwest::Client,
+    /// The app's data folder; also the working directory for Claude Code calls.
+    pub data_dir: PathBuf,
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -26,7 +29,7 @@ pub fn run() {
             let http = reqwest::Client::builder()
                 .user_agent(concat!("Betterloxd/", env!("CARGO_PKG_VERSION")))
                 .build()?;
-            app.manage(AppState { db: Mutex::new(conn), http });
+            app.manage(AppState { db: Mutex::new(conn), http, data_dir });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -34,6 +37,8 @@ pub fn run() {
             commands::set_letterboxd_username,
             commands::set_api_key,
             commands::test_api_key,
+            commands::set_claude_provider,
+            commands::test_claude,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

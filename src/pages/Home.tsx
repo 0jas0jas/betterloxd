@@ -11,7 +11,13 @@ export default function Home() {
   const steps = s && [
     { done: s.hasTmdbKey, label: "Add a TMDB API key", required: true },
     { done: !!s.letterboxdUsername, label: "Set your Letterboxd username", required: true },
-    { done: s.hasAnthropicKey, label: "Add an Anthropic API key for written reasons", required: false },
+    {
+      done:
+        (s.claudeProvider === "cli" && !!s.claudeCliPath) ||
+        (s.claudeProvider === "api" && s.hasAnthropicKey),
+      label: "Connect Claude for written reasons",
+      required: false,
+    },
   ];
 
   return (
