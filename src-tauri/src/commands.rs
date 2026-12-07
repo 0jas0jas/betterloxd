@@ -5,6 +5,7 @@ use tauri::{AppHandle, Manager, State};
 
 use crate::claude::{self, ProviderChoice};
 use crate::error::{AppError, AppResult};
+use crate::film::{self, FilmDetail};
 use crate::import::{self, ImportSummary};
 use crate::library::{self, LibraryFilm, Shelf, SortBy};
 use crate::matcher::{self, MatchCounts, MatchProgress, UnmatchedFilm};
@@ -271,6 +272,11 @@ pub async fn refresh_recommendations(app: AppHandle) -> AppResult<RecsView> {
 #[tauri::command]
 pub fn dismiss_recommendation(state: State<'_, AppState>, tmdb_id: i64) -> AppResult<()> {
     recommend::dismiss(&state.db.lock().unwrap(), tmdb_id)
+}
+
+#[tauri::command]
+pub fn film_detail(state: State<'_, AppState>, tmdb_id: i64) -> AppResult<FilmDetail> {
+    film::detail(&state.db.lock().unwrap(), &state.data_dir, tmdb_id)
 }
 
 /// Picks a few films from the watchlist for tonight.

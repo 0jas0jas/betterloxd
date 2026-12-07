@@ -2,6 +2,7 @@ mod claude;
 mod commands;
 mod db;
 mod error;
+mod film;
 mod import;
 mod library;
 mod matcher;
@@ -72,6 +73,7 @@ pub fn run() {
             commands::refresh_recommendations,
             commands::dismiss_recommendation,
             commands::pick_from_watchlist,
+            commands::film_detail,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
