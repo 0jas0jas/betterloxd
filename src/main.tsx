@@ -12,6 +12,7 @@ import Settings from "./pages/Settings";
 import Taste from "./pages/Taste";
 import ForYou from "./pages/ForYou";
 import Tonight from "./pages/Tonight";
+import Film from "./pages/Film";
 import "./global.css";
 
 const queryClient = new QueryClient({
@@ -27,6 +28,7 @@ const router = createHashRouter([
       { index: true, element: <Home /> },
       { path: "for-you", element: <ForYou /> },
       { path: "tonight", element: <Tonight /> },
+      { path: "film/:tmdbId", element: <Film /> },
       { path: "taste", element: <Taste /> },
       { path: "library", element: <Library /> },
       { path: "import", element: <Import /> },

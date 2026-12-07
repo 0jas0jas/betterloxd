@@ -147,6 +147,56 @@ export interface PickView {
   claudeError: string | null;
 }
 
+export interface Tag {
+  id: number;
+  name: string;
+  score: number | null;
+}
+
+export interface Fit {
+  kind: string;
+  name: string;
+  score: number;
+}
+
+export interface DiaryEntry {
+  watchedDate: string | null;
+  rating: number | null;
+  rewatch: boolean;
+  review: string | null;
+  tags: string | null;
+}
+
+export interface FilmDetail {
+  tmdbId: number;
+  title: string;
+  originalTitle: string | null;
+  year: number | null;
+  releaseDate: string | null;
+  runtime: number | null;
+  overview: string | null;
+  poster: string | null;
+  posterUrl: string | null;
+  backdropUrl: string | null;
+  voteAverage: number | null;
+  directors: Tag[];
+  cast: Tag[];
+  genres: Tag[];
+  keywords: Tag[];
+  history: {
+    watched: boolean;
+    rating: number | null;
+    liked: boolean;
+    inWatchlist: boolean;
+    letterboxdUri: string | null;
+    diary: DiaryEntry[];
+  } | null;
+  tasteScore: number;
+  strengths: Fit[];
+  drawbacks: Fit[];
+  recommendation: string | null;
+}
+
 export const api = {
   getSettings: () => invoke<Settings>("get_settings"),
   setLetterboxdUsername: (username: string) =>
@@ -175,6 +225,7 @@ export const api = {
   tasteProfile: () => invoke<TasteProfile>("taste_profile"),
   recommendations: () => invoke<RecsView>("get_recommendations"),
   refreshRecommendations: () => invoke<RecsView>("refresh_recommendations"),
+  filmDetail: (tmdbId: number) => invoke<FilmDetail>("film_detail", { tmdbId }),
   pickFromWatchlist: (request: PickRequest) =>
     invoke<PickView>("pick_from_watchlist", { request }),
   dismissRecommendation: (tmdbId: number) =>

@@ -231,3 +231,12 @@
   background: transparent;
   color: var(--text-muted);
 }
+
+.titleLink {
+  color: inherit;
+  text-decoration: none;
+}
+
+.titleLink:hover {
+  color: var(--accent);
+}

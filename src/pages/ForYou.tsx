@@ -188,7 +188,11 @@ export function Card({
 
   return (
     <li className={styles.card}>
-      <div className={styles.poster}>
+      <Link
+        to={`/film/${rec.tmdbId}`}
+        className={styles.poster}
+        aria-label={rec.title}
+      >
         {rec.poster ? (
           <img src={convertFileSrc(rec.poster)} alt="" loading="lazy" />
         ) : (
@@ -197,10 +201,12 @@ export function Card({
         <span className={styles.rank} aria-hidden>
           {rank}
         </span>
-      </div>
+      </Link>
       <div className={styles.body}>
         <h2>
-          {rec.title}
+          <Link to={`/film/${rec.tmdbId}`} className={styles.titleLink}>
+            {rec.title}
+          </Link>
           {rec.year && <span className={styles.year}> {rec.year}</span>}
           {rec.inWatchlist && onDismiss && (
             <span className={styles.badge}>On your watchlist</span>

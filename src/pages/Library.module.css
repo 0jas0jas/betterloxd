@@ -152,3 +152,19 @@
 .heart {
   color: var(--danger);
 }
+
+/* Same layout as .card, so a linked card looks identical to an unlinked one. */
+.link {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+  outline: none;
+}
+
+.link:focus-visible .poster {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
